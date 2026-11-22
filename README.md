@@ -22,12 +22,14 @@ A C++20 application development framework, exposed as the CMake target
   mipmap generation, and image readback with PNG and Radiance HDR export.
 - **Shader**: runtime GLSL compilation; SPIR-V validation, assembly, and disassembly.
 - **Scene**: editable node hierarchies and transforms, shared point, line, and polygon meshes,
-  PBR materials, textures, cameras, and lights.
+  PBR materials, textures, cameras, lights, and static scene import via Assimp.
 - **Platform**: SDL3 application lifecycle, event dispatch, and frame processing.
 - **Gui**: windows, Vulkan presentation, and Dear ImGui/ImPlot integration.
 
 Modules live under [Source/SweetDream](Source/SweetDream) and belong to one static library.
 The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
+
+Use `sd::SceneImporter::Import(path)` to load a static model into an editable CPU scene.
 
 ## Build
 
@@ -75,6 +77,7 @@ Otherwise, CMake searches the local install first, then system/package-manager l
 ## Samples
 
 - [HelloTriangle](Samples/HelloTriangle): Vulkan triangle with Dear ImGui/ImPlot.
+- [ModelViewer](Samples/ModelViewer/README.md): command-line inspection of imported scenes, without rendering.
 - [ShaderToy](Samples/ShaderToy/README.md): Shadertoy effects with JSON-configured passes,
   textures, and feedback.
 

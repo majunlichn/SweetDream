@@ -339,6 +339,14 @@ endif()
 if(SD_BUILD_SAMPLES AND SD_BUILD_GUI)
     add_subdirectory(Samples/ShaderToy)
 
+    find_package(boost_nowide CONFIG REQUIRED)
+    add_executable(ModelViewer Samples/ModelViewer/ModelViewer.cpp)
+    target_link_libraries(ModelViewer PRIVATE SweetDream::SweetDream Boost::nowide)
+    set_target_properties(ModelViewer PROPERTIES
+        FOLDER Samples
+        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+    )
+
     add_executable(HelloTriangle
         Samples/HelloTriangle/HelloTriangle.cpp
         Samples/HelloTriangle/MainWindow.h

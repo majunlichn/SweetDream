@@ -28,7 +28,8 @@ enum class SceneErrorCode
     InvalidMaterial,
     InvalidTexture,
     InvalidCamera,
-    InvalidLight
+    InvalidLight,
+    ImportFailed
 };
 
 class SceneError

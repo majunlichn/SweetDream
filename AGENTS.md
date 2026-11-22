@@ -35,6 +35,13 @@ See [README.md](README.md) for project goals, features, and build requirements.
 - Preserve error propagation and diagnostics; do not silently ignore failures.
 - Keep compiler flags and platform defines in CMake rather than per-file workarounds.
 
+## Documentation
+
+- Keep the root [README.md](README.md) focused on helping users get started quickly: cover the
+  project's design philosophy, key features, build instructions, and basic usage. Leave out
+  implementation details.
+- Use Bash syntax by default for command-line examples to support cross-platform use.
+
 ## Build and validation
 
 - Follow the [README build instructions](README.md#build).
