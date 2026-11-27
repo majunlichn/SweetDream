@@ -77,7 +77,8 @@ Otherwise, CMake searches the local install first, then system/package-manager l
 ## Samples
 
 - [HelloTriangle](Samples/HelloTriangle): Vulkan triangle with Dear ImGui/ImPlot.
-- [ModelViewer](Samples/ModelViewer/README.md): command-line inspection of imported scenes, without rendering.
+- [ModelViewer](Samples/ModelViewer/README.md): interactive Vulkan viewer for static glTF models,
+  with Orbit and Fly cameras and a scene inspector.
 - [ShaderToy](Samples/ShaderToy/README.md): Shadertoy effects with JSON-configured passes,
   textures, and feedback.
 

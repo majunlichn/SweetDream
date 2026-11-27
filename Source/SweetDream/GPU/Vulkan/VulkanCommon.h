@@ -113,6 +113,21 @@ private:
 
 inline constexpr VulkanVersion TargetVulkanApiVersion = VK_API_VERSION_1_4;
 
+[[nodiscard]] constexpr bool IsSrgbColorFormat(vk::Format format) noexcept
+{
+    switch (format)
+    {
+    case vk::Format::eR8Srgb:
+    case vk::Format::eR8G8Srgb:
+    case vk::Format::eR8G8B8Srgb:
+    case vk::Format::eB8G8R8Srgb:
+    case vk::Format::eR8G8B8A8Srgb:
+    case vk::Format::eB8G8R8A8Srgb:
+    case vk::Format::eA8B8G8R8SrgbPack32: return true;
+    default: return false;
+    }
+}
+
 [[nodiscard]] bool Contains(const std::vector<vk::LayerProperties>& properties,
                             std::string_view name);
 [[nodiscard]] bool Contains(const std::vector<vk::ExtensionProperties>& properties,

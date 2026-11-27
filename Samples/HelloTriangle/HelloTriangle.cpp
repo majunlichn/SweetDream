@@ -11,7 +11,7 @@
 #include <SweetDream/GPU/Vulkan/VulkanSwapchain.h>
 #include <SweetDream/GPU/Vulkan/VulkanUploader.h>
 #include <SweetDream/Core/IO/Logging.h>
-#include <SweetDream/Gui/GuiContext.h>
+#include <SweetDream/Gui/VulkanGuiContext.h>
 #include <SweetDream/Platform/Application.h>
 #include <SweetDream/Shader/GLSLCompiler.h>
 #if !defined(NDEBUG)
@@ -213,7 +213,7 @@ protected:
         CreateCommandBuffers();
         if (!m_gui.Init(m_window.get()))
         {
-            throw std::runtime_error("Failed to initialize GuiContext");
+            throw std::runtime_error("Failed to initialize VulkanGuiContext");
         }
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
@@ -602,7 +602,7 @@ private:
     rad::Ref<sd::VulkanCommandPool> m_commandPool;
     std::vector<rad::Ref<sd::VulkanCommandBuffer>> m_commandBuffers;
     std::chrono::steady_clock::time_point m_startTime;
-    sd::GuiContext m_gui;
+    sd::VulkanGuiContext m_gui;
     bool m_showDemoWindow = false;
     bool m_showPlotDemoWindow = false;
 }; // class HelloTriangle

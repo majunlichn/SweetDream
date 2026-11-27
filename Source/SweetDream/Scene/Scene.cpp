@@ -102,35 +102,35 @@ template <typename T>
     return "Unknown mesh topology";
 }
 
-[[nodiscard]] SceneResult<void> ValidateTexture(const Texture& texture)
+[[nodiscard]] SceneResult<void> ValidateImage(const ImageAsset& image)
 {
-    switch (texture.m_sourceType)
+    switch (image.m_sourceType)
     {
-    case TextureSourceType::ExternalFile:
-        if (texture.m_path.empty())
+    case ImageSourceType::ExternalFile:
+        if (image.m_path.empty())
         {
             return Fail(Error::InvalidTexture, "External texture requires a file path");
         }
         return rad::Success();
-    case TextureSourceType::Encoded:
-        if (texture.m_bytes.empty())
+    case ImageSourceType::Encoded:
+        if (image.m_bytes.empty())
         {
             return Fail(Error::InvalidTexture, "Encoded texture requires image bytes");
         }
         return rad::Success();
-    case TextureSourceType::Rgba8:
+    case ImageSourceType::Rgba8:
     {
-        const auto byteCount = texture.m_bytes.size();
+        const auto byteCount = image.m_bytes.size();
         const auto pixelCount = byteCount / 4;
-        if (texture.m_width == 0 || texture.m_height == 0 || byteCount % 4 != 0 ||
-            pixelCount % texture.m_width != 0 || pixelCount / texture.m_width != texture.m_height)
+        if (image.m_width == 0 || image.m_height == 0 || byteCount % 4 != 0 ||
+            pixelCount % image.m_width != 0 || pixelCount / image.m_width != image.m_height)
         {
             return Fail(Error::InvalidTexture, "RGBA8 texture byte count must match its dimensions");
         }
         return rad::Success();
     }
     }
-    return Fail(Error::InvalidTexture, "Unknown texture source type");
+    return Fail(Error::InvalidTexture, "Unknown image source type");
 }
 
 [[nodiscard]] SceneResult<void> ValidateMaterial(const Material& material, const Mesh& mesh)
@@ -158,11 +158,12 @@ template <typename T>
         {
             continue;
         }
-        if (!(*binding)->m_texture)
+        const auto& texture = (*binding)->m_texture;
+        if (!texture.m_image)
         {
-            return Fail(Error::InvalidReference, "Material has a null texture binding");
+            return Fail(Error::InvalidReference, "Material texture has no image");
         }
-        if (auto result = ValidateTexture(*(*binding)->m_texture); !result)
+        if (auto result = ValidateImage(*texture.m_image); !result)
         {
             return result;
         }

@@ -1,4 +1,4 @@
-#include <SweetDream/Gui/GuiContext.h>
+#include <SweetDream/Gui/VulkanGuiContext.h>
 #include <SweetDream/Gui/VulkanWindow.h>
 
 #include <SweetDream/GPU/Vulkan/VulkanCommand.h>
@@ -15,12 +15,17 @@
 #include <algorithm>
 #include <cassert>
 #include <exception>
+#include <stdexcept>
 #include <utility>
 
 namespace sd
 {
 namespace
 {
+
+constexpr uint32_t ImGuiLinearOutputSpirv[] =
+#include "ImGuiLinearOutput.inc"
+;
 
 void CheckVkResult(VkResult err)
 {
@@ -32,39 +37,39 @@ void CheckVkResult(VkResult err)
 
 } // namespace
 
-GuiContext::GuiContext() = default;
+VulkanGuiContext::VulkanGuiContext() = default;
 
-GuiContext::~GuiContext()
+VulkanGuiContext::~VulkanGuiContext()
 {
     Shutdown();
 }
 
-bool GuiContext::Init(VulkanWindow* window)
+bool VulkanGuiContext::Init(VulkanWindow* window)
 {
     return Init(window, {});
 }
 
-bool GuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool> descriptorPool)
+bool VulkanGuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool> descriptorPool)
 {
     if (m_imgui != nullptr)
     {
-        SD_LOG(err, "GuiContext::Init called while already initialized");
+        SD_LOG(err, "VulkanGuiContext::Init called while already initialized");
         return false;
     }
     if ((window == nullptr) || !window->IsCreated())
     {
-        SD_LOG(err, "GuiContext::Init requires a created window");
+        SD_LOG(err, "VulkanGuiContext::Init requires a created window");
         return false;
     }
     if ((window->GetDevice() == nullptr) || (window->GetSwapchain() == nullptr))
     {
-        SD_LOG(err, "GuiContext::Init requires a window with a device and swapchain");
+        SD_LOG(err, "VulkanGuiContext::Init requires a window with a device and swapchain");
         return false;
     }
     const vk::Format colorFormat = window->GetSwapchain()->GetImageFormat();
     if (colorFormat == vk::Format::eUndefined)
     {
-        SD_LOG(err, "GuiContext::Init requires a valid swapchain color format");
+        SD_LOG(err, "VulkanGuiContext::Init requires a valid swapchain color format");
         return false;
     }
 
@@ -72,32 +77,32 @@ bool GuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool> descr
     VulkanInstance* instance = device->GetInstance();
     if (instance == nullptr)
     {
-        SD_LOG(err, "GuiContext requires a Vulkan instance");
+        SD_LOG(err, "VulkanGuiContext requires a Vulkan instance");
         return false;
     }
     if (!device->HasQueueFamily(VulkanQueueFamily::Graphics))
     {
-        SD_LOG(err, "GuiContext requires a graphics queue");
+        SD_LOG(err, "VulkanGuiContext requires a graphics queue");
         return false;
     }
     const uint32_t frameLag = window->GetMaxFrameLag();
     if (frameLag < 2)
     {
-        SD_LOG(err, "GuiContext requires window MaxFrameLag >= 2 (got {})", frameLag);
+        SD_LOG(err, "VulkanGuiContext requires window MaxFrameLag >= 2 (got {})", frameLag);
         return false;
     }
     if (descriptorPool)
     {
         if (descriptorPool->GetDevice() != device)
         {
-            SD_LOG(err, "GuiContext descriptor pool must belong to the window device");
+            SD_LOG(err, "VulkanGuiContext descriptor pool must belong to the window device");
             return false;
         }
         if (!HasAllBits(descriptorPool->GetFlags(),
                         vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet))
         {
             SD_LOG(err,
-                   "GuiContext descriptor pool requires "
+                   "VulkanGuiContext descriptor pool requires "
                    "VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT");
             return false;
         }
@@ -152,9 +157,21 @@ bool GuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool> descr
         return false;
     }
 
+    if (!InitVulkanBackend())
+    {
+        Shutdown();
+        return false;
+    }
+    return true;
+}
+
+bool VulkanGuiContext::InitVulkanBackend()
+{
+    VulkanDevice* device = m_window->GetDevice();
+    const uint32_t frameLag = m_window->GetMaxFrameLag();
     ImGui_ImplVulkan_InitInfo initInfo = {};
     initInfo.ApiVersion = static_cast<uint32_t>(device->GetApiVersion());
-    initInfo.Instance = static_cast<VkInstance>(instance->GetHandle());
+    initInfo.Instance = static_cast<VkInstance>(device->GetInstance()->GetHandle());
     initInfo.PhysicalDevice = static_cast<VkPhysicalDevice>(device->GetPhysicalDevice());
     initInfo.Device = static_cast<VkDevice>(device->GetHandle());
     initInfo.QueueFamily = device->GetQueueFamilyIndex(VulkanQueueFamily::Graphics);
@@ -180,18 +197,23 @@ bool GuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool> descr
         reinterpret_cast<const VkFormat*>(&m_colorFormat);
 
     initInfo.CheckVkResultFn = &CheckVkResult;
+    if (IsSrgbColorFormat(m_colorFormat))
+    {
+        initInfo.CustomShaderFragCreateInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+        initInfo.CustomShaderFragCreateInfo.codeSize = sizeof(ImGuiLinearOutputSpirv);
+        initInfo.CustomShaderFragCreateInfo.pCode = ImGuiLinearOutputSpirv;
+    }
 
     if (!ImGui_ImplVulkan_Init(&initInfo))
     {
         SD_LOG(err, "ImGui_ImplVulkan_Init failed");
-        Shutdown();
         return false;
     }
 
     return true;
 }
 
-void GuiContext::Shutdown()
+void VulkanGuiContext::Shutdown()
 {
     if (m_imgui == nullptr)
     {
@@ -213,7 +235,7 @@ void GuiContext::Shutdown()
         }
         catch (const std::exception& exception)
         {
-            SD_LOG(err, "GuiContext::Shutdown WaitIdle failed: {}", exception.what());
+            SD_LOG(err, "VulkanGuiContext::Shutdown WaitIdle failed: {}", exception.what());
         }
     }
 
@@ -238,7 +260,7 @@ void GuiContext::Shutdown()
     m_colorFormat = vk::Format::eUndefined;
 }
 
-void GuiContext::MakeCurrent() const
+void VulkanGuiContext::MakeCurrent() const
 {
     assert(m_imgui != nullptr);
     ImGui::SetCurrentContext(m_imgui);
@@ -248,20 +270,20 @@ void GuiContext::MakeCurrent() const
     }
 }
 
-ImGuiIO& GuiContext::GetIO() const
+ImGuiIO& VulkanGuiContext::GetIO() const
 {
     MakeCurrent();
     return ImGui::GetIO();
 }
 
-ImGuiStyle& GuiContext::GetStyle() const
+ImGuiStyle& VulkanGuiContext::GetStyle() const
 {
     MakeCurrent();
     return ImGui::GetStyle();
 }
 
-ImFont* GuiContext::AddFontFromFileTTF(const char* filename, float sizePixels,
-                                       const ImFontConfig* fontCfg, const ImWchar* glyphRanges)
+ImFont* VulkanGuiContext::AddFontFromFileTTF(const char* filename, float sizePixels,
+                                             const ImFontConfig* fontCfg, const ImWchar* glyphRanges)
 {
     assert(filename != nullptr);
     MakeCurrent();
@@ -269,12 +291,12 @@ ImFont* GuiContext::AddFontFromFileTTF(const char* filename, float sizePixels,
         ImGui::GetIO().Fonts->AddFontFromFileTTF(filename, sizePixels, fontCfg, glyphRanges);
     if (font == nullptr)
     {
-        SD_LOG(err, "GuiContext::AddFontFromFileTTF failed to load '{}'", filename);
+        SD_LOG(err, "VulkanGuiContext::AddFontFromFileTTF failed to load '{}'", filename);
     }
     return font;
 }
 
-bool GuiContext::ProcessEvent(const SDL_Event& event)
+bool VulkanGuiContext::ProcessEvent(const SDL_Event& event)
 {
     if (m_imgui == nullptr)
     {
@@ -285,7 +307,7 @@ bool GuiContext::ProcessEvent(const SDL_Event& event)
     return ImGui_ImplSDL3_ProcessEvent(&event);
 }
 
-void GuiContext::NewFrame()
+void VulkanGuiContext::NewFrame()
 {
     MakeCurrent();
     ImGui_ImplVulkan_NewFrame();
@@ -293,7 +315,7 @@ void GuiContext::NewFrame()
     ImGui::NewFrame();
 }
 
-void GuiContext::Render(VulkanCommandBuffer* commandBuffer)
+void VulkanGuiContext::Render(VulkanCommandBuffer* commandBuffer)
 {
     assert(commandBuffer != nullptr);
     MakeCurrent();
@@ -310,7 +332,7 @@ void GuiContext::Render(VulkanCommandBuffer* commandBuffer)
                                     static_cast<VkCommandBuffer>(commandBuffer->GetHandle()));
 }
 
-void GuiContext::CreateMainPipeline()
+void VulkanGuiContext::CreateMainPipeline()
 {
     ImGui_ImplVulkan_PipelineInfo pipelineInfo = {};
     pipelineInfo.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
@@ -322,7 +344,7 @@ void GuiContext::CreateMainPipeline()
     ImGui_ImplVulkan_CreateMainPipeline(&pipelineInfo);
 }
 
-void GuiContext::OnRenderTargetChanged(vk::Format colorFormat)
+void VulkanGuiContext::OnRenderTargetChanged(vk::Format colorFormat)
 {
     if (m_imgui == nullptr)
     {
@@ -330,7 +352,7 @@ void GuiContext::OnRenderTargetChanged(vk::Format colorFormat)
     }
     if (colorFormat == vk::Format::eUndefined)
     {
-        SD_LOG(err, "GuiContext::OnRenderTargetChanged requires a valid colorFormat");
+        SD_LOG(err, "VulkanGuiContext::OnRenderTargetChanged requires a valid colorFormat");
         return;
     }
     if (colorFormat == m_colorFormat)
@@ -339,11 +361,23 @@ void GuiContext::OnRenderTargetChanged(vk::Format colorFormat)
     }
 
     MakeCurrent();
+    const bool shaderChanged = IsSrgbColorFormat(colorFormat) != IsSrgbColorFormat(m_colorFormat);
     m_colorFormat = colorFormat;
-    CreateMainPipeline();
+    if (shaderChanged)
+    {
+        ImGui_ImplVulkan_Shutdown();
+        if (!InitVulkanBackend())
+        {
+            throw std::runtime_error("Failed to reinitialize the ImGui Vulkan backend for the new color format");
+        }
+    }
+    else
+    {
+        CreateMainPipeline();
+    }
 }
 
-void GuiContext::OnSwapchainRecreated()
+void VulkanGuiContext::OnSwapchainRecreated()
 {
     if ((m_imgui == nullptr) || (m_window == nullptr))
     {
@@ -353,7 +387,7 @@ void GuiContext::OnSwapchainRecreated()
     const uint32_t frameLag = m_window->GetMaxFrameLag();
     if (frameLag < 2)
     {
-        SD_LOG(err, "GuiContext::OnSwapchainRecreated requires MaxFrameLag >= 2 (got {})",
+        SD_LOG(err, "VulkanGuiContext::OnSwapchainRecreated requires MaxFrameLag >= 2 (got {})",
                frameLag);
         return;
     }

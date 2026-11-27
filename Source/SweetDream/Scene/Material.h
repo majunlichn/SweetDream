@@ -13,26 +13,26 @@
 namespace sd
 {
 
-enum class TextureSourceType
+enum class ImageSourceType
 {
     ExternalFile,
     Encoded,
     Rgba8
 };
 
-class Texture final : public rad::RefCounted<Texture>
+class ImageAsset final : public rad::RefCounted<ImageAsset>
 {
 public:
-    [[nodiscard]] static rad::Ref<Texture> Create() { return rad::Ref<Texture>{new Texture}; }
+    [[nodiscard]] static rad::Ref<ImageAsset> Create() { return rad::Ref<ImageAsset>{new ImageAsset}; }
 
     std::string m_name;
-    TextureSourceType m_sourceType = TextureSourceType::ExternalFile;
+    ImageSourceType m_sourceType = ImageSourceType::ExternalFile;
     rad::FilePath m_path; // ExternalFile only.
     std::vector<std::byte> m_bytes; // Encoded image or tightly packed RGBA8 rows, top to bottom.
     std::string m_mimeType; // Optional hint for Encoded.
     std::uint32_t m_width = 0; // Rgba8 only.
     std::uint32_t m_height = 0;
-}; // class Texture
+}; // class ImageAsset
 
 enum class TextureWrap
 {
@@ -54,16 +54,28 @@ enum class TextureMipFilter
     Linear
 };
 
-class TextureBinding
+struct SamplerDesc
 {
-public:
-    rad::Ref<Texture> m_texture;
-    std::size_t m_texCoord = 0;
     TextureWrap m_wrapU = TextureWrap::Repeat;
     TextureWrap m_wrapV = TextureWrap::Repeat;
     TextureFilter m_minFilter = TextureFilter::Linear;
     TextureFilter m_magFilter = TextureFilter::Linear;
     TextureMipFilter m_mipFilter = TextureMipFilter::Linear;
+
+    bool operator==(const SamplerDesc&) const = default;
+}; // struct SamplerDesc
+
+struct Texture
+{
+    rad::Ref<ImageAsset> m_image;
+    SamplerDesc m_sampler;
+}; // struct Texture
+
+class TextureBinding
+{
+public:
+    Texture m_texture;
+    std::size_t m_texCoord = 0;
 }; // class TextureBinding
 
 enum class AlphaMode

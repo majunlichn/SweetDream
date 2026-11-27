@@ -12,6 +12,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <filesystem>
 #include <iterator>
 #include <numbers>
 #include <string_view>
@@ -59,49 +60,49 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
     return local;
 }
 
-[[nodiscard]] SceneResult<rad::Ref<Texture>> CopyTexture(const aiTexture& source)
+[[nodiscard]] SceneResult<rad::Ref<ImageAsset>> CopyImage(const aiTexture& source)
 {
-    auto texture = Texture::Create();
-    texture->m_name = source.mFilename.C_Str();
+    auto image = ImageAsset::Create();
+    image->m_name = source.mFilename.C_Str();
     if (source.mWidth == 0 || !source.pcData)
     {
         return Fail(Error::InvalidTexture, "Embedded texture has no image data");
     }
     if (source.mHeight == 0)
     {
-        texture->m_sourceType = TextureSourceType::Encoded;
+        image->m_sourceType = ImageSourceType::Encoded;
         const auto* bytes = reinterpret_cast<const std::byte*>(source.pcData);
-        texture->m_bytes.assign(bytes, bytes + source.mWidth);
+        image->m_bytes.assign(bytes, bytes + source.mWidth);
         const std::string_view hint(source.achFormatHint,
             std::find(std::begin(source.achFormatHint), std::end(source.achFormatHint), '\0'));
         if (hint == "jpg" || hint == "jpeg")
         {
-            texture->m_mimeType = "image/jpeg";
+            image->m_mimeType = "image/jpeg";
         }
         else if (hint == "png" || hint == "webp")
         {
-            texture->m_mimeType = "image/" + std::string(hint);
+            image->m_mimeType = "image/" + std::string(hint);
         }
     }
     else
     {
-        if (source.mWidth > texture->m_bytes.max_size() / 4 / source.mHeight)
+        if (source.mWidth > image->m_bytes.max_size() / 4 / source.mHeight)
         {
             return Fail(Error::InvalidTexture, "Embedded texture dimensions are too large");
         }
-        texture->m_sourceType = TextureSourceType::Rgba8;
-        texture->m_width = source.mWidth;
-        texture->m_height = source.mHeight;
+        image->m_sourceType = ImageSourceType::Rgba8;
+        image->m_width = source.mWidth;
+        image->m_height = source.mHeight;
         const auto count = static_cast<std::size_t>(source.mWidth) * source.mHeight;
-        texture->m_bytes.reserve(count * 4);
+        image->m_bytes.reserve(count * 4);
         for (std::size_t i = 0; i < count; ++i)
         {
             const auto& pixel = source.pcData[i];
-            texture->m_bytes.insert(texture->m_bytes.end(),
+            image->m_bytes.insert(image->m_bytes.end(),
                 {std::byte{pixel.r}, std::byte{pixel.g}, std::byte{pixel.b}, std::byte{pixel.a}});
         }
     }
-    return rad::Success(std::move(texture));
+    return rad::Success(std::move(image));
 }
 
 [[nodiscard]] std::optional<TextureWrap> ToWrap(aiTextureMapMode mode)
@@ -115,19 +116,19 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
     }
 }
 
-void ReadTextureFilters(const aiMaterial& source, aiTextureType type, TextureBinding& binding)
+void ReadTextureFilters(const aiMaterial& source, aiTextureType type, SamplerDesc& sampler)
 {
     int filter = 0;
     if (source.Get(AI_MATKEY_GLTF_MAPPINGFILTER_MAG(type, 0), filter) == AI_SUCCESS)
     {
-        binding.m_magFilter = filter == 9728 ? TextureFilter::Nearest : TextureFilter::Linear;
+        sampler.m_magFilter = filter == 9728 ? TextureFilter::Nearest : TextureFilter::Linear;
     }
     if (source.Get(AI_MATKEY_GLTF_MAPPINGFILTER_MIN(type, 0), filter) == AI_SUCCESS)
     {
         // glTF sampler values mirror the OpenGL filter enums.
-        binding.m_minFilter = filter == 9728 || filter == 9984 || filter == 9986
+        sampler.m_minFilter = filter == 9728 || filter == 9984 || filter == 9986
             ? TextureFilter::Nearest : TextureFilter::Linear;
-        binding.m_mipFilter = filter == 9728 || filter == 9729 ? TextureMipFilter::None :
+        sampler.m_mipFilter = filter == 9728 || filter == 9729 ? TextureMipFilter::None :
             (filter == 9984 || filter == 9985 ? TextureMipFilter::Nearest : TextureMipFilter::Linear);
     }
 }
@@ -250,17 +251,17 @@ private:
             Warn("Ignoring unsupported UV transform on {} texture '{}' in material '{}' from '{}'",
                 aiTextureTypeToString(type), path.C_Str(), source.GetName().C_Str(), rad::ToUtf8(m_modelPath));
         }
-        auto texture = ReadTexture(path.C_Str());
-        if (!texture)
+        auto image = ReadImage(path.C_Str());
+        if (!image)
         {
-            return rad::Failure(std::move(texture).error());
+            return rad::Failure(std::move(image).error());
         }
-        TextureBinding binding{std::move(texture).value(), uv, *wrapU, *wrapV};
-        ReadTextureFilters(source, type, binding);
+        TextureBinding binding{{std::move(image).value(), {*wrapU, *wrapV}}, uv};
+        ReadTextureFilters(source, type, binding.m_texture.m_sampler);
         return rad::Success(std::move(binding));
     }
 
-    [[nodiscard]] SceneResult<rad::Ref<Texture>> ReadTexture(const std::string& reference)
+    [[nodiscard]] SceneResult<rad::Ref<ImageAsset>> ReadImage(const std::string& reference)
     {
         const aiTexture* image = nullptr;
         if (reference.front() == '*')
@@ -294,12 +295,12 @@ private:
             {
                 return rad::Success(it->second);
             }
-            auto texture = CopyTexture(*image);
-            if (texture)
+            auto asset = CopyImage(*image);
+            if (asset)
             {
-                m_embedded.emplace(image, texture.value());
+                m_embedded.emplace(image, asset.value());
             }
-            return texture;
+            return asset;
         }
 
         std::string portablePath = reference;
@@ -314,19 +315,19 @@ private:
             Warn("External texture URI '{}' in '{}' is used as a local path without percent decoding",
                 reference, rad::ToUtf8(m_modelPath));
         }
-        auto texture = Texture::Create();
-        texture->m_name = rad::ToUtf8(path.filename());
-        texture->m_path = path;
-        m_external.emplace(path, texture);
-        return rad::Success(std::move(texture));
+        auto asset = ImageAsset::Create();
+        asset->m_name = rad::ToUtf8(path.filename());
+        asset->m_path = path;
+        m_external.emplace(path, asset);
+        return rad::Success(std::move(asset));
     }
 
     const aiScene& m_source;
     const rad::FilePath& m_modelPath;
     rad::FilePath m_directory;
     bool m_gltf;
-    std::unordered_map<const aiTexture*, rad::Ref<Texture>> m_embedded;
-    std::unordered_map<rad::FilePath, rad::Ref<Texture>> m_external;
+    std::unordered_map<const aiTexture*, rad::Ref<ImageAsset>> m_embedded;
+    std::unordered_map<rad::FilePath, rad::Ref<ImageAsset>> m_external;
 }; // class MaterialReader
 
 [[nodiscard]] SceneResult<rad::Ref<Mesh>> ReadMesh(const aiMesh& source, float scale,
@@ -693,7 +694,7 @@ SceneResult<rad::Ref<Scene>> SceneImporter::Import(const rad::FilePath& path, co
     const auto absolutePath = std::filesystem::absolute(path, error);
     if (error)
     {
-        return Fail(Error::ImportFailed, "Cannot resolve '" + rad::ToUtf8(path) + "': " + error.message());
+        return Fail(Error::ImportFailed, "Cannot resolve scene file path: " + error.message());
     }
     const std::string filename = rad::ToUtf8(absolutePath);
     Assimp::Importer importer;
@@ -703,16 +704,20 @@ SceneResult<rad::Ref<Scene>> SceneImporter::Import(const rad::FilePath& path, co
         flags |= aiProcess_Triangulate;
     }
     const aiScene* source = importer.ReadFile(filename, flags);
-    if (!source || !source->mRootNode)
+    if (!source)
     {
-        return Fail(Error::ImportFailed, "Assimp could not import '" + filename + "': " + importer.GetErrorString());
+        if (std::filesystem::status(absolutePath, error).type() == std::filesystem::file_type::not_found)
+        {
+            return Fail(Error::ImportFailed, "File not found");
+        }
+        const char* reason = importer.GetErrorString();
+        return Fail(Error::ImportFailed, *reason ? reason : "Assimp returned no scene");
     }
-    auto result = Convert(*source, absolutePath, options);
-    if (!result)
+    if (!source->mRootNode)
     {
-        result.error().m_message = "'" + filename + "': " + result.error().m_message;
+        return Fail(Error::ImportFailed, "Imported scene has no root node");
     }
-    return result;
+    return Convert(*source, absolutePath, options);
 }
 
 SceneResult<rad::Ref<Scene>> SceneImporter::Import(const rad::FilePath& path)

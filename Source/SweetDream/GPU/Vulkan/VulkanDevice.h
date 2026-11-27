@@ -80,6 +80,10 @@ public:
     {
         return m_properties;
     }
+    [[nodiscard]] const vk::PhysicalDeviceFeatures& GetEnabledFeatures() const noexcept
+    {
+        return m_features;
+    }
     [[nodiscard]] const vk::PhysicalDeviceVulkan11Properties& GetVulkan11Properties() const noexcept
     {
         return m_vk11Properties;

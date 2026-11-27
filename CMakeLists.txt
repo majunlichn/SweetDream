@@ -301,12 +301,24 @@ if(SD_BUILD_GUI)
         Source/SweetDream/Gui/Window.cpp
         Source/SweetDream/Gui/VulkanWindow.h
         Source/SweetDream/Gui/VulkanWindow.cpp
-        Source/SweetDream/Gui/GuiContext.h
-        Source/SweetDream/Gui/GuiContext.cpp
+        Source/SweetDream/Gui/VulkanGuiContext.h
+        Source/SweetDream/Gui/VulkanGuiContext.cpp
+        Source/SweetDream/Gui/ImGuiLinearOutput.frag
+    )
+    set(IMGUI_LINEAR_OUTPUT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream/Gui/ImGuiLinearOutput.frag")
+    set(IMGUI_LINEAR_OUTPUT_SPIRV "${CMAKE_CURRENT_BINARY_DIR}/ImGuiLinearOutput.inc")
+    set_source_files_properties("${IMGUI_LINEAR_OUTPUT_SHADER}" PROPERTIES HEADER_FILE_ONLY TRUE)
+    add_custom_command(
+        OUTPUT "${IMGUI_LINEAR_OUTPUT_SPIRV}"
+        COMMAND Vulkan::glslc --target-env=vulkan1.1 -O -mfmt=c "${IMGUI_LINEAR_OUTPUT_SHADER}" -o "${IMGUI_LINEAR_OUTPUT_SPIRV}"
+        DEPENDS "${IMGUI_LINEAR_OUTPUT_SHADER}"
+        COMMENT "Compiling ImGui shader for sRGB targets"
+        VERBATIM
     )
     target_sources(SweetDream PRIVATE
         ${SWEETDREAM_PLATFORM_SOURCES}
         ${SWEETDREAM_GUI_SOURCES}
+        "${IMGUI_LINEAR_OUTPUT_SPIRV}"
     )
     source_group(
         TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
@@ -338,14 +350,7 @@ endif()
 
 if(SD_BUILD_SAMPLES AND SD_BUILD_GUI)
     add_subdirectory(Samples/ShaderToy)
-
-    find_package(boost_nowide CONFIG REQUIRED)
-    add_executable(ModelViewer Samples/ModelViewer/ModelViewer.cpp)
-    target_link_libraries(ModelViewer PRIVATE SweetDream::SweetDream Boost::nowide)
-    set_target_properties(ModelViewer PROPERTIES
-        FOLDER Samples
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
-    )
+    add_subdirectory(Samples/ModelViewer)
 
     add_executable(HelloTriangle
         Samples/HelloTriangle/HelloTriangle.cpp
@@ -383,6 +388,13 @@ if(SD_BUILD_TESTS)
     add_executable(SweetDreamUnitTests
         Tests/SceneTests.cpp
     )
+    if(TARGET ModelViewer)
+        target_sources(SweetDreamUnitTests PRIVATE
+            Samples/ModelViewer/CameraController.cpp
+            Tests/CameraControllerTests.cpp
+        )
+        target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
+    endif()
     target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest_main)
     set_target_properties(SweetDreamUnitTests PROPERTIES FOLDER Tests)
     add_test(NAME SweetDream.UnitTests COMMAND SweetDreamUnitTests

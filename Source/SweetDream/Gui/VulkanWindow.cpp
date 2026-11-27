@@ -24,8 +24,23 @@ namespace sd
 namespace
 {
 
-vk::SurfaceFormatKHR PickSurfaceFormat(std::span<const vk::SurfaceFormatKHR> surfaceFormats)
+vk::SurfaceFormatKHR PickSurfaceFormat(std::span<const vk::SurfaceFormatKHR> surfaceFormats,
+                                      bool preferSrgb)
 {
+    if (preferSrgb)
+    {
+        for (const auto format : {vk::Format::eR8G8B8A8Srgb, vk::Format::eB8G8R8A8Srgb,
+                                  vk::Format::eA8B8G8R8SrgbPack32})
+        {
+            for (const auto& surfaceFormat : surfaceFormats)
+            {
+                if (surfaceFormat.format == format && surfaceFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
+                {
+                    return surfaceFormat;
+                }
+            }
+        }
+    }
     // Prefer non-sRGB formats (matches vkcube pick_surface_format).
     constexpr vk::Format preferredFormats[] = {
         vk::Format::eR8G8B8A8Unorm,
@@ -464,7 +479,7 @@ vk::Result VulkanWindow::CreateSwapchain()
                capabilities.maxImageCount);
     }
 
-    const vk::SurfaceFormatKHR surfaceFormat = PickSurfaceFormat(surfaceFormats);
+    const vk::SurfaceFormatKHR surfaceFormat = PickSurfaceFormat(surfaceFormats, config.preferSrgb);
     const vk::PresentModeKHR presentMode =
         SelectPresentMode(presentModes, minImageCount, config.vsync);
     const vk::SurfaceTransformFlagBitsKHR preTransform =

@@ -26,6 +26,8 @@ struct SwapchainConfig
     bool vsync = true;
     // Request transfer-source usage when supported; check the resulting swapchain's usage.
     bool allowReadback = false;
+    // Prefer an sRGB format for linear-light output and blending.
+    bool preferSrgb = false;
 };
 
 enum class FrameStatus

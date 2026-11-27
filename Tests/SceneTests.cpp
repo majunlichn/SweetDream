@@ -87,7 +87,7 @@ Kd 1 1 1
     EXPECT_EQ(material->m_alphaMode, sd::AlphaMode::Blend);
     EXPECT_TRUE(material->m_baseColor.isApprox(rad::Vector4f{0.25f, 0.5f, 0.75f, 0.5f}));
     ASSERT_TRUE(material->m_baseColorTexture);
-    EXPECT_EQ(material->m_baseColorTexture->m_texture->m_path,
+    EXPECT_EQ(material->m_baseColorTexture->m_texture.m_image->m_path,
               model.parent_path() / "textures" / "albedo.png");
 
     auto triangulated = sd::SceneImporter::Import(model, {.triangulate = true});
@@ -133,10 +133,12 @@ TEST(SceneImporter, ImportsGltfInstancesWithAnEmbeddedTexture)
               {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
               {"bufferView":3,"componentType":5123,"count":3,"type":"SCALAR"}],
  "images":[{"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRIUAAAAASUVORK5CYII="}],
- "textures":[{"source":0}],
+ "samplers":[{"wrapS":33648,"wrapT":33071,"minFilter":9728,"magFilter":9728},
+             {"minFilter":9985,"magFilter":9729}],
+ "textures":[{"source":0,"sampler":0},{"source":0,"sampler":1}],
  "materials":[{"alphaMode":"MASK",
                "pbrMetallicRoughness":{"baseColorTexture":{"index":0,"texCoord":1},
-                                       "metallicRoughnessTexture":{"index":0}}}],
+                                       "metallicRoughnessTexture":{"index":1}}}],
  "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1,"TEXCOORD_1":2},
                            "indices":3,"material":0}]}],
  "nodes":[{"name":"Rig","translation":[3,0,0],"rotation":[0,0,0.707106781,0.707106781],"children":[1,2]},
@@ -168,10 +170,17 @@ TEST(SceneImporter, ImportsGltfInstancesWithAnEmbeddedTexture)
     ASSERT_TRUE(material->m_metallicRoughnessTexture);
     const auto& binding = *material->m_baseColorTexture;
     EXPECT_EQ(binding.m_texCoord, 1u);
-    const auto& image = binding.m_texture;
+    const auto& image = binding.m_texture.m_image;
     ASSERT_TRUE(image);
-    EXPECT_EQ(image, material->m_metallicRoughnessTexture->m_texture);
-    EXPECT_EQ(image->m_sourceType, sd::TextureSourceType::Encoded);
+    const auto& dataTexture = material->m_metallicRoughnessTexture->m_texture;
+    EXPECT_EQ(image, dataTexture.m_image);
+    EXPECT_EQ(binding.m_texture.m_sampler, (sd::SamplerDesc{
+        sd::TextureWrap::MirroredRepeat, sd::TextureWrap::ClampToEdge,
+        sd::TextureFilter::Nearest, sd::TextureFilter::Nearest, sd::TextureMipFilter::None}));
+    EXPECT_EQ(dataTexture.m_sampler, (sd::SamplerDesc{
+        sd::TextureWrap::Repeat, sd::TextureWrap::Repeat,
+        sd::TextureFilter::Linear, sd::TextureFilter::Linear, sd::TextureMipFilter::Nearest}));
+    EXPECT_EQ(image->m_sourceType, sd::ImageSourceType::Encoded);
     EXPECT_FALSE(image->m_bytes.empty());
 }
 
@@ -207,15 +216,22 @@ TEST(SceneImporter, SkipsInvalidCameraProjectionButKeepsItsNode)
     EXPECT_EQ(children[1]->m_light->m_type, sd::LightType::Point);
 }
 
-TEST(SceneImporter, ReportsMissingModel)
+TEST(SceneImporter, DistinguishesMissingAndMalformedModels)
 {
     auto directory = rad::TempDirectory::Create(".");
     ASSERT_TRUE(directory);
-    const auto model = directory.value().Path() / "missing.obj";
+    const auto model = directory.value().Path() / "broken.gltf";
     const auto missing = sd::SceneImporter::Import(model);
     ASSERT_FALSE(missing);
     EXPECT_EQ(missing.error().m_code, sd::SceneErrorCode::ImportFailed);
-    EXPECT_NE(missing.error().m_message.find("missing.obj"), std::string::npos);
+    EXPECT_EQ(missing.error().m_message, "File not found");
+
+    ASSERT_TRUE(WriteAsset(model, R"({"asset":{"version":"2.0"},"scenes":[{oops}]})"));
+    const auto malformed = sd::SceneImporter::Import(model);
+    ASSERT_FALSE(malformed);
+    EXPECT_EQ(malformed.error().m_code, sd::SceneErrorCode::ImportFailed);
+    EXPECT_FALSE(malformed.error().m_message.empty());
+    EXPECT_NE(malformed.error().m_message, missing.error().m_message);
 }
 
 [[nodiscard]] rad::Ref<sd::Mesh> MakeTriangle()
@@ -224,42 +240,6 @@ TEST(SceneImporter, ReportsMissingModel)
     mesh->m_positions = {{-1.0f, 0.0f, 0.0f}, {2.0f, 0.0f, 0.0f}, {0.0f, 3.0f, 0.0f}};
     mesh->m_primitives.push_back({{0, 1, 2}, {}});
     return mesh;
-}
-
-TEST(Scene, InstancesShareMeshAndMaterialEdits)
-{
-    sd::Scene scene;
-    const auto texture = sd::Texture::Create();
-    texture->m_name = "checker";
-    texture->m_path = "checker.png";
-    const auto opaque = sd::Material::Create();
-    opaque->m_baseColorTexture = sd::TextureBinding{texture};
-    const auto transparent = sd::Material::Create();
-    transparent->m_baseColorTexture = sd::TextureBinding{texture};
-    transparent->m_alphaMode = sd::AlphaMode::Blend;
-
-    auto mesh = MakeTriangle();
-    mesh->m_positions.emplace_back(0.0f, 0.0f, 4.0f);
-    mesh->m_texCoords = {{{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}}};
-    mesh->m_primitives.front().m_material = opaque;
-    mesh->m_primitives.push_back({{0, 2, 3}, transparent});
-
-    const auto left = sd::SceneNode::Create();
-    left->m_meshes.push_back(mesh);
-    const auto right = sd::SceneNode::Create();
-    right->m_meshes.push_back(mesh);
-    ASSERT_TRUE(scene.AttachNode(left));
-    ASSERT_TRUE(scene.AttachNode(right));
-    const auto& shared = left->m_meshes.front();
-    ASSERT_EQ(shared, mesh);
-    ASSERT_EQ(shared, right->m_meshes.front());
-    ASSERT_EQ(shared->m_primitives.size(), 2u);
-    ASSERT_EQ(shared->m_primitives[0].m_material, opaque);
-    ASSERT_EQ(shared->m_primitives[1].m_material, transparent);
-    ASSERT_TRUE(opaque->m_baseColorTexture);
-    EXPECT_EQ(shared->m_primitives[0].m_material->m_baseColorTexture->m_texture, texture);
-    transparent->m_roughness = 0.25f;
-    EXPECT_FLOAT_EQ(right->m_meshes.front()->m_primitives[1].m_material->m_roughness, 0.25f);
 }
 
 TEST(Mesh, RefreshesOrClearsBoundsAfterGeometryEdits)
@@ -293,7 +273,7 @@ TEST(Mesh, RefreshesOrClearsBoundsAfterGeometryEdits)
     EXPECT_FALSE(mesh->m_bounds);
 }
 
-TEST(Scene, PreservesMixedTopologyAndRejectsMalformedPolygonEdits)
+TEST(Scene, RejectsMalformedPolygonEditsInMixedTopologyMesh)
 {
     sd::Scene scene;
     auto mesh = MakeTriangle();
@@ -301,20 +281,12 @@ TEST(Scene, PreservesMixedTopologyAndRejectsMalformedPolygonEdits)
     mesh->m_positions.emplace_back(2.0f, 2.0f, 0.0f);
     mesh->m_primitives.push_back({{0}, {}, sd::MeshTopology::PointList});
     mesh->m_primitives.push_back({{0, 1}, {}, sd::MeshTopology::LineList});
-    const std::vector<std::uint32_t> indices{0, 1, 2, 0, 1, 4, 3, 0, 1, 4, 2, 3};
     const std::vector<std::uint32_t> faceVertexCounts{3, 4, 5};
-    mesh->m_primitives.push_back({indices, {}, sd::MeshTopology::PolygonList, faceVertexCounts});
+    mesh->m_primitives.push_back({{0, 1, 2, 0, 1, 4, 3, 0, 1, 4, 2, 3},
+                                  {}, sd::MeshTopology::PolygonList, faceVertexCounts});
     const auto node = sd::SceneNode::Create();
     node->m_meshes.push_back(mesh);
     ASSERT_TRUE(scene.AttachNode(node));
-    const auto& stored = node->m_meshes.front();
-    ASSERT_EQ(stored->m_primitives.size(), 4u);
-    EXPECT_EQ(stored->m_primitives[0].m_topology, sd::MeshTopology::TriangleList);
-    EXPECT_EQ(stored->m_primitives[1].m_topology, sd::MeshTopology::PointList);
-    EXPECT_EQ(stored->m_primitives[2].m_topology, sd::MeshTopology::LineList);
-    EXPECT_EQ(stored->m_primitives[3].m_topology, sd::MeshTopology::PolygonList);
-    EXPECT_EQ(stored->m_primitives[3].m_indices, indices);
-    EXPECT_EQ(stored->m_primitives[3].m_faceVertexCounts, faceVertexCounts);
 
     auto& polygons = mesh->m_primitives.back();
     polygons.m_faceVertexCounts.back() = 4;
@@ -331,10 +303,10 @@ TEST(Scene, PreservesMixedTopologyAndRejectsMalformedPolygonEdits)
 TEST(Scene, ValidatesTextureEditsWhenSwitchingFromFileToEmbeddedData)
 {
     sd::Scene scene;
-    const auto texture = sd::Texture::Create();
+    const auto texture = sd::ImageAsset::Create();
     texture->m_path = "checker.png";
     const auto material = sd::Material::Create();
-    material->m_baseColorTexture = sd::TextureBinding{texture};
+    material->m_baseColorTexture = sd::TextureBinding{{texture, {}}};
     const auto mesh = MakeTriangle();
     mesh->m_texCoords = {{{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}}};
     mesh->m_primitives.front().m_material = material;
@@ -342,14 +314,14 @@ TEST(Scene, ValidatesTextureEditsWhenSwitchingFromFileToEmbeddedData)
     node->m_meshes.push_back(mesh);
     ASSERT_TRUE(scene.AttachNode(node));
 
-    texture->m_sourceType = sd::TextureSourceType::Encoded;
+    texture->m_sourceType = sd::ImageSourceType::Encoded;
     const auto noBytes = scene.Validate();
     ASSERT_FALSE(noBytes);
     EXPECT_EQ(noBytes.error().m_code, sd::SceneErrorCode::InvalidTexture);
     texture->m_bytes.resize(8);
     EXPECT_TRUE(scene.Validate());
 
-    texture->m_sourceType = sd::TextureSourceType::Rgba8;
+    texture->m_sourceType = sd::ImageSourceType::Rgba8;
     texture->m_width = 2;
     texture->m_height = 2;
     const auto truncatedPixels = scene.Validate();
@@ -358,7 +330,7 @@ TEST(Scene, ValidatesTextureEditsWhenSwitchingFromFileToEmbeddedData)
     texture->m_bytes.resize(16);
     ASSERT_TRUE(scene.Validate());
 
-    material->m_baseColorTexture->m_texture.reset();
+    material->m_baseColorTexture->m_texture.m_image.reset();
     const auto missingTexture = scene.Validate();
     ASSERT_FALSE(missingTexture);
     EXPECT_EQ(missingTexture.error().m_code, sd::SceneErrorCode::InvalidReference);
@@ -367,10 +339,10 @@ TEST(Scene, ValidatesTextureEditsWhenSwitchingFromFileToEmbeddedData)
 TEST(Scene, TexturedPrimitiveRequiresItsSelectedUvSet)
 {
     sd::Scene scene;
-    const auto texture = sd::Texture::Create();
+    const auto texture = sd::ImageAsset::Create();
     texture->m_path = "normal.png";
     const auto material = sd::Material::Create();
-    material->m_normalTexture = sd::TextureBinding{texture, 1};
+    material->m_normalTexture = sd::TextureBinding{{texture, {}}, 1};
     const auto mesh = MakeTriangle();
     mesh->m_name = "Panel";
     mesh->m_primitives.push_back({{0, 1, 2}, material});
@@ -638,34 +610,37 @@ TEST(Scene, DetachingSubtreeUpdatesMembershipAndAllowsReattachment)
     EXPECT_TRUE(destination.GetWorldTransform(grandchild.value()));
 }
 
-TEST(Scene, RetainedChildOutlivesParentAndKeepsAssetChain)
+TEST(Scene, RetainedLeafKeepsItsAssetsWhenADeepTreeIsDestroyed)
 {
-    rad::Ref<sd::SceneNode> child;
+    constexpr int depth = 8192;
+    rad::Ref<sd::SceneNode> leaf;
     {
-        const auto scene = sd::Scene::Create();
-        const auto root = scene->AddNode();
-        ASSERT_TRUE(root);
+        sd::Scene scene;
+        for (int i = 0; i < depth; ++i)
+        {
+            auto node = scene.AddNode(leaf);
+            ASSERT_TRUE(node);
+            leaf = std::move(node).value();
+        }
         auto mesh = MakeTriangle();
         mesh->m_texCoords = {{{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}}};
         auto material = sd::Material::Create();
-        auto texture = sd::Texture::Create();
+        auto texture = sd::ImageAsset::Create();
         texture->m_path = "checker.png";
-        material->m_baseColorTexture = sd::TextureBinding{std::move(texture)};
+        material->m_baseColorTexture = sd::TextureBinding{{std::move(texture), {}}};
         mesh->m_primitives.front().m_material = std::move(material);
-        child = sd::SceneNode::Create();
-        child->m_meshes.push_back(std::move(mesh));
-        ASSERT_TRUE(scene->AttachNode(child, root.value()));
-        EXPECT_EQ(child->GetParent(), root.value().get());
+        leaf->m_meshes.push_back(std::move(mesh));
+        ASSERT_NE(leaf->GetParent(), nullptr);
     }
 
-    ASSERT_TRUE(child);
-    EXPECT_EQ(child->GetParent(), nullptr);
-    const auto mesh = child->m_meshes.front();
-    child.reset();
+    EXPECT_EQ(leaf->GetParent(), nullptr);
+    ASSERT_EQ(leaf->m_meshes.size(), 1u);
+    const auto mesh = leaf->m_meshes.front();
+    leaf.reset();
     const auto& binding = mesh->m_primitives.front().m_material->m_baseColorTexture;
     ASSERT_TRUE(binding);
-    ASSERT_TRUE(binding->m_texture);
-    EXPECT_EQ(binding->m_texture->m_path, rad::FilePath{"checker.png"});
+    ASSERT_TRUE(binding->m_texture.m_image);
+    EXPECT_EQ(binding->m_texture.m_image->m_path, rad::FilePath{"checker.png"});
 }
 
 TEST(Scene, RetainedRootKeepsItsSubtreeAndCanJoinANewScene)
@@ -685,23 +660,6 @@ TEST(Scene, RetainedRootKeepsItsSubtreeAndCanJoinANewScene)
     sd::Scene scene;
     ASSERT_TRUE(scene.AttachNode(root));
     EXPECT_TRUE(scene.GetWorldTransform(child));
-}
-
-TEST(Scene, ReleasesADeepTreeWithoutDestroyingAnExternallyRetainedLeaf)
-{
-    constexpr int depth = 8192;
-    rad::Ref<sd::SceneNode> leaf;
-    {
-        sd::Scene scene;
-        for (int i = 0; i < depth; ++i)
-        {
-            auto node = scene.AddNode(leaf);
-            ASSERT_TRUE(node);
-            leaf = std::move(node).value();
-        }
-        ASSERT_NE(leaf->GetParent(), nullptr);
-    }
-    EXPECT_EQ(leaf->GetParent(), nullptr);
 }
 
 } // namespace

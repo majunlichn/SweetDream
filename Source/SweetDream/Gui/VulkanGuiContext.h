@@ -18,16 +18,16 @@ class VulkanWindow;
 // Dear ImGui context bound to a VulkanWindow (SDL3 platform + Vulkan renderer).
 // Record with Render() inside a non-MSAA dynamic-rendering pass whose color
 // attachment format is provided by the window swapchain / OnRenderTargetChanged().
-class GuiContext
+class VulkanGuiContext
 {
 public:
-    GuiContext();
-    ~GuiContext();
+    VulkanGuiContext();
+    ~VulkanGuiContext();
 
-    GuiContext(const GuiContext&) = delete;
-    GuiContext& operator=(const GuiContext&) = delete;
-    GuiContext(GuiContext&&) = delete;
-    GuiContext& operator=(GuiContext&&) = delete;
+    VulkanGuiContext(const VulkanGuiContext&) = delete;
+    VulkanGuiContext& operator=(const VulkanGuiContext&) = delete;
+    VulkanGuiContext(VulkanGuiContext&&) = delete;
+    VulkanGuiContext& operator=(VulkanGuiContext&&) = delete;
 
     // Window must already have a device and swapchain (queue, frame lag, color format).
     // descriptorPool is optional: if null, ImGui creates a minimal internal pool.
@@ -58,6 +58,7 @@ public:
 
     // Rebuild the ImGui pipeline when the UI color attachment format changes.
     // No-op if unchanged. Device should be idle (e.g. after recreating the target).
+    // When switching between sRGB and non-sRGB, re-register any custom ImGui Vulkan textures.
     void OnRenderTargetChanged(vk::Format colorFormat);
 
     // Call after VulkanWindow has recreated the swapchain (device idle).
@@ -66,6 +67,7 @@ public:
     void OnSwapchainRecreated();
 
 private:
+    [[nodiscard]] bool InitVulkanBackend();
     void MakeCurrent() const;
     void CreateMainPipeline();
 
@@ -75,6 +77,6 @@ private:
     ImPlotContext* m_implot = nullptr;
     rad::Ref<VulkanDescriptorPool> m_descriptorPool;
     vk::Format m_colorFormat = vk::Format::eUndefined;
-}; // class GuiContext
+}; // class VulkanGuiContext
 
 } // namespace sd

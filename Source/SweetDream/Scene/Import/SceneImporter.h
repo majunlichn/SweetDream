@@ -20,6 +20,7 @@ public:
     // Cameras without an aspect ratio use the Camera default, which applications can override.
     // After Assimp validation, cameras with invalid projections are skipped with a warning.
     // Successful imports are validated and have up-to-date world transforms.
+    // Error messages describe the cause; callers add the path being imported when reporting it.
     [[nodiscard]] static SceneResult<rad::Ref<Scene>> Import(const rad::FilePath& path);
     [[nodiscard]] static SceneResult<rad::Ref<Scene>> Import(const rad::FilePath& path,
                                                             const Options& options);
