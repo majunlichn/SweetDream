@@ -53,26 +53,22 @@ For a **single-config** generator (Ninja or Unix Makefiles), configure with
 `-DCMAKE_BUILD_TYPE=Debug` and omit `--config Debug` when building.
 Use the same configuration throughout.
 
-- `SD_BUILD_GUI` defaults to `ON`; missing GUI dependencies disable it with a warning.
-  Set `-DSD_BUILD_GUI=OFF` to build without Platform and Gui.
+- `SD_BUILD_GUI` defaults to `ON`; missing Dear ImGui or ImPlot submodules disable it
+  with a warning. Set `-DSD_BUILD_GUI=OFF` to build without Platform, Gui, or SDL3.
 - `SD_BUILD_SAMPLES` defaults to `ON`; samples require GUI support.
 - `SD_BUILD_TESTS` defaults to `OFF`. Set it to `ON` to build `SweetDreamUnitTests`.
   After a Debug build, run `ctest --test-dir build -C Debug --output-on-failure`.
 
 ### SDL3
 
-Use an existing SDL3 CMake package or build the pinned release locally before configuring:
+By default, CMake downloads and verifies the SDL3 3.4.14 source archive during
+configuration, then builds SDL3 alongside SweetDream. The first download requires
+network access, and building SDL3 from source requires a C compiler.
 
-```bash
-python ThirdParty/SDL/build.py --config Debug
-```
-
-The script requires Python 3 and Git. It keeps the checkout, build tree, and installation
-under `ThirdParty/SDL/source`, `ThirdParty/SDL/build`, and `ThirdParty/SDL/installed`.
-Use `--clean` to rebuild from a clean build/install tree.
-
-Set `SDL3_DIR` to the directory containing `SDL3Config.cmake` to select an installation.
-Otherwise, CMake searches the local install first, then system/package-manager locations.
+To use an existing SDL3 installation instead, set `-DSDL3_DIR=/path/to/sdl3/cmake`
+to the directory containing `SDL3Config.cmake` for SDL3 3.4.14 or newer. An invalid
+override stops configuration. To clear a cached override and return to the default,
+reconfigure with `cmake -S . -B build -U SDL3_DIR`.
 
 ## Samples
 

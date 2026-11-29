@@ -18,7 +18,6 @@ file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}" SD_VULKAN_SDK_ROOT)
 option(SD_BUILD_SAMPLES "Build SweetDream samples" ON)
 option(SD_BUILD_GUI "Build SweetDream GUI support using SDL3" ON)
 option(SD_BUILD_TESTS "Build SweetDream unit tests" OFF)
-include(cmake/sdFindSDL3.cmake)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -214,8 +213,6 @@ target_link_libraries(SweetDream
 )
 
 if(SD_BUILD_GUI)
-    sd_find_sdl3()
-
     set(IMGUI_SOURCES
         ThirdParty/imgui/imgui.cpp
         ThirdParty/imgui/imgui_draw.cpp
@@ -229,12 +226,8 @@ if(SD_BUILD_GUI)
         ThirdParty/implot/implot_items.cpp
     )
 
-    # Keep GUI enabled by default without making SDL3 or the GUI submodules
-    # mandatory for core-only configurations.
+    # Check the GUI submodules before downloading SDL3.
     set(SD_GUI_DEPENDENCIES_FOUND ON)
-    if(NOT TARGET SDL3::SDL3)
-        set(SD_GUI_DEPENDENCIES_FOUND OFF)
-    endif()
     foreach(IMGUI_SOURCE IN LISTS IMGUI_SOURCES)
         if(NOT EXISTS "${SD_PROJECT_ROOT}/${IMGUI_SOURCE}")
             set(SD_GUI_DEPENDENCIES_FOUND OFF)
@@ -248,7 +241,7 @@ if(SD_BUILD_GUI)
 
     if(NOT SD_GUI_DEPENDENCIES_FOUND)
         message(WARNING
-            "SD_BUILD_GUI is enabled, but SDL3, Dear ImGui, or ImPlot was not found; "
+            "SD_BUILD_GUI is enabled, but Dear ImGui or ImPlot was not found; "
             "GUI support will be disabled for this configuration."
         )
         set(SD_BUILD_GUI OFF)
@@ -256,6 +249,9 @@ if(SD_BUILD_GUI)
 endif()
 
 if(SD_BUILD_GUI)
+    include(cmake/sdFindSDL3.cmake)
+    sd_find_sdl3()
+
     source_group(
         TREE "${SD_PROJECT_ROOT}/ThirdParty/imgui"
         FILES ${IMGUI_SOURCES}
