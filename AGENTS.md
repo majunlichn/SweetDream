@@ -20,7 +20,8 @@ See [README.md](README.md) for project goals, features, and build requirements.
 - `ThirdParty/`: submodules and dependency build helpers. Declare other dependencies in
   [vcpkg.json](vcpkg.json); avoid unrelated changes to vendored code.
 - Register files explicitly in the corresponding source lists or targets in
-  [CMakeLists.txt](CMakeLists.txt) and sample CMake files. Do not use source globbing.
+  [CMakeLists.txt](CMakeLists.txt) and sample CMake files. Do not use source globbing; unlisted
+  files are not built.
 - Keep Platform/Gui sources and dependencies conditional on `SD_BUILD_GUI`, and samples
   conditional on both `SD_BUILD_GUI` and `SD_BUILD_SAMPLES`.
 
@@ -29,6 +30,7 @@ See [README.md](README.md) for project goals, features, and build requirements.
 - Follow adjacent code: Allman braces, four-space indentation, and existing include order.
 - Use the `sd` namespace, PascalCase types/functions, `m_` members, `#pragma once`,
   `[[nodiscard]]` where appropriate, and closing namespace/class comments.
+- Name variables for what they represent. Avoid shortening names if it obscures their meaning.
 - Preserve RAII and explicit ownership; follow existing `rad::Ref`/`rad::RefCounted` patterns
   for shared framework resources.
 - Reuse radcpp utilities and existing Vulkan/shader helpers before adding new abstractions.
@@ -45,8 +47,9 @@ See [README.md](README.md) for project goals, features, and build requirements.
 ## Build and validation
 
 - Follow the [README build instructions](README.md#build).
-- Build affected targets and run focused validation for behavior changes. Use CTest with
-  `SD_BUILD_TESTS=ON` for SweetDream tests; bundled radcpp tests remain disabled.
+- Build affected targets and run focused validation for behavior changes. Update the related
+  tests and run the affected suites. Use CTest with `SD_BUILD_TESTS=ON` for SweetDream tests;
+  bundled radcpp tests remain disabled.
 - Use ShaderToy's `--validate` for JSON and shader compilation checks. It does not validate
   texture loading or GPU capabilities; use `--frames N` for bounded rendering smoke tests.
 - **When running samples, test executables, or validation commands, use the
@@ -57,3 +60,21 @@ See [README.md](README.md) for project goals, features, and build requirements.
   - For a custom build tree, use its corresponding runtime output directory.
 - Use the copied runtime assets beside the executable; do not write generated outputs into
   `Source/` or `Samples/`.
+
+## Test conventions
+
+- Keep unit tests in `Tests/`, built into `SweetDreamUnitTests`; do not add another entry point.
+- Add a test only when it guards behavior that matters in practice and could realistically
+  break, such as a failure leaving state unchanged. Do not test for the sake of testing: skip
+  trivial forwarding, assertions that merely repeat the implementation, and cases that add
+  volume without catching real defects.
+- Prefer a few behavior-focused tests; merge overlapping cases instead of adding near-duplicates.
+- Within a `TEST`, use brace-delimited blocks to group related scenarios, with a short comment
+  explaining each group's intent.
+- Use `TEST(Suite, Name)`: `Suite` names the tested type/unit and `Name` describes the behavior,
+  e.g. `Scene.RejectedReparentKeepsTheOriginalHierarchyAndPose`. Keep `Suite.Name` unique.
+
+## Commit messages
+
+- Start the subject with the affected area, e.g. `Scene: add static scene data model`.
+- List the main changes in the commit message body as an unordered list (`-` bullets).
