@@ -36,7 +36,7 @@ Use `sd::SceneImporter::Import(path)` to load a static model into an editable CP
 - Requires CMake 3.25+, a C++20 compiler, and the dependencies in [vcpkg.json](vcpkg.json).
 - Install the Vulkan SDK, including `glslc`, shaderc, and SPIRV-Tools; set `VULKAN_SDK`.
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
-- GUI support requires SDL3 3.4.14 or newer and the Dear ImGui/ImPlot submodules.
+- GUI support requires SDL3 3.4.22 or newer and the Dear ImGui/ImPlot submodules.
 
 Command examples use Bash syntax.
 
@@ -61,12 +61,13 @@ Use the same configuration throughout.
 
 ### SDL3
 
-By default, CMake downloads and verifies the SDL3 3.4.14 source archive during
-configuration, then builds SDL3 alongside SweetDream. The first download requires
-network access, and building SDL3 from source requires a C compiler.
+On Windows with MSVC, CMake downloads and verifies the SDL3 3.4.22 prebuilt
+development archive during configuration. Other platforms download and build SDL3
+from source. The first download requires network access, and building from source
+requires a C compiler.
 
 To use an existing SDL3 installation instead, set `-DSDL3_DIR=/path/to/sdl3/cmake`
-to the directory containing `SDL3Config.cmake` for SDL3 3.4.14 or newer. An invalid
+to the directory containing `SDL3Config.cmake` for SDL3 3.4.22 or newer. An invalid
 override stops configuration. To clear a cached override and return to the default,
 reconfigure with `cmake -S . -B build -U SDL3_DIR`.
 

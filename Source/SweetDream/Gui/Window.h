@@ -140,6 +140,15 @@ protected:
     virtual void OnMouseButtonUp(const SDL_MouseButtonEvent& event) {}
     virtual void OnMouseWheel(const SDL_MouseWheelEvent& event) {}
 
+    virtual void OnPenProximityIn(const SDL_PenProximityEvent& event) {}
+    virtual void OnPenProximityOut(const SDL_PenProximityEvent& event) {}
+    virtual void OnPenDown(const SDL_PenTouchEvent& event) {}
+    virtual void OnPenUp(const SDL_PenTouchEvent& event) {}
+    virtual void OnPenButtonDown(const SDL_PenButtonEvent& event) {}
+    virtual void OnPenButtonUp(const SDL_PenButtonEvent& event) {}
+    virtual void OnPenMotion(const SDL_PenMotionEvent& event) {}
+    virtual void OnPenAxis(const SDL_PenAxisEvent& event) {}
+
     virtual void OnUserEvent(const SDL_UserEvent& event) {}
 
 private:

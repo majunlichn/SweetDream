@@ -475,6 +475,30 @@ bool Window::OnEvent(const SDL_Event& event)
         case SDL_EVENT_MOUSE_WHEEL:
             OnMouseWheel(event.wheel);
             break;
+        case SDL_EVENT_PEN_PROXIMITY_IN:
+            OnPenProximityIn(event.pproximity);
+            break;
+        case SDL_EVENT_PEN_PROXIMITY_OUT:
+            OnPenProximityOut(event.pproximity);
+            break;
+        case SDL_EVENT_PEN_DOWN:
+            OnPenDown(event.ptouch);
+            break;
+        case SDL_EVENT_PEN_UP:
+            OnPenUp(event.ptouch);
+            break;
+        case SDL_EVENT_PEN_BUTTON_DOWN:
+            OnPenButtonDown(event.pbutton);
+            break;
+        case SDL_EVENT_PEN_BUTTON_UP:
+            OnPenButtonUp(event.pbutton);
+            break;
+        case SDL_EVENT_PEN_MOTION:
+            OnPenMotion(event.pmotion);
+            break;
+        case SDL_EVENT_PEN_AXIS:
+            OnPenAxis(event.paxis);
+            break;
         default:
             if (event.type >= SDL_EVENT_USER)
             {
