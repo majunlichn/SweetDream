@@ -39,8 +39,9 @@ public:
     // baseStateBefore describes the initialized mip 0. lowerStateBefore describes
     // mip 1 onward as a group; pass {} for unused levels. stateAfter describes
     // the next use of the whole chain.
-    void Execute(VulkanCommandBuffer* command, ImageState baseStateBefore,
-                 ImageState lowerStateBefore, ImageState stateAfter) const;
+    void Execute(
+        VulkanCommandBuffer* command, ImageState baseStateBefore, ImageState lowerStateBefore,
+        ImageState stateAfter) const;
 
 private:
     struct Pipeline

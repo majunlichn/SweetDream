@@ -102,16 +102,16 @@ public:
 
     [[nodiscard]] SceneResult<rad::Ref<SceneNode>> AddNode(const rad::Ref<SceneNode>& parent = {});
     // Only a detached subtree root can be attached. Its local transform is unchanged.
-    [[nodiscard]] SceneResult<void> AttachNode(rad::Ref<SceneNode> node,
-                                               const rad::Ref<SceneNode>& parent = {});
+    [[nodiscard]] SceneResult<void> AttachNode(
+        rad::Ref<SceneNode> node, const rad::Ref<SceneNode>& parent = {});
     [[nodiscard]] SceneResult<void> DetachNode(rad::Ref<SceneNode> node);
-    [[nodiscard]] SceneResult<void> SetLocalTransform(const rad::Ref<SceneNode>& node,
-                                                      const rad::Matrix4f& localTransform);
+    [[nodiscard]] SceneResult<void> SetLocalTransform(
+        const rad::Ref<SceneNode>& node, const rad::Matrix4f& localTransform);
     // KeepWorld fails without changing the hierarchy if the new parent is singular or
     // the current world pose cannot be preserved at scene precision.
-    [[nodiscard]] SceneResult<void> ReparentNode(rad::Ref<SceneNode> node,
-                                                const rad::Ref<SceneNode>& parent,
-                                                ReparentMode mode = ReparentMode::KeepLocal);
+    [[nodiscard]] SceneResult<void> ReparentNode(
+        rad::Ref<SceneNode> node, const rad::Ref<SceneNode>& parent,
+        ReparentMode mode = ReparentMode::KeepLocal);
 
     [[nodiscard]] std::span<const rad::Ref<SceneNode>> GetRoots() const noexcept { return m_roots; }
     [[nodiscard]] SceneResult<void> Validate() const;

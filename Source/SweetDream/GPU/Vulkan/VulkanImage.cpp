@@ -24,16 +24,15 @@ vk::ImageAspectFlags GetDefaultAspectMask(vk::Format format)
     case vk::Format::eD16UnormS8Uint:
     case vk::Format::eD24UnormS8Uint:
     case vk::Format::eD32SfloatS8Uint:
-        return vk::ImageAspectFlagBits::eDepth |
-               vk::ImageAspectFlagBits::eStencil;
+        return vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil;
 
     default:
         return vk::ImageAspectFlagBits::eColor;
     }
 }
 
-void ValidateSubresourceRange(const vk::ImageSubresourceRange& range,
-                              uint32_t mipLevels, uint32_t arrayLayers)
+void ValidateSubresourceRange(
+    const vk::ImageSubresourceRange& range, uint32_t mipLevels, uint32_t arrayLayers)
 {
     if (!range.aspectMask)
     {
@@ -54,9 +53,9 @@ void ValidateSubresourceRange(const vk::ImageSubresourceRange& range,
 }
 } // namespace
 
-VulkanImage::VulkanImage(rad::Ref<VulkanDevice> device,
-                         const vk::ImageCreateInfo& createInfo,
-                         const VmaAllocationCreateInfo& allocationCreateInfo) :
+VulkanImage::VulkanImage(
+    rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
+    const VmaAllocationCreateInfo& allocationCreateInfo) :
     m_device(std::move(device)),
     m_flags(createInfo.flags),
     m_imageType(createInfo.imageType),
@@ -81,13 +80,12 @@ VulkanImage::VulkanImage(rad::Ref<VulkanDevice> device,
     m_handle = image;
 
     VkMemoryPropertyFlags memoryPropertyFlags = 0;
-    vmaGetAllocationMemoryProperties(m_device->GetAllocator(), m_alloc,
-                                     &memoryPropertyFlags);
+    vmaGetAllocationMemoryProperties(m_device->GetAllocator(), m_alloc, &memoryPropertyFlags);
     m_memPropFlags = vk::MemoryPropertyFlags{memoryPropertyFlags};
 }
 
-VulkanImage::VulkanImage(rad::Ref<VulkanDevice> device,
-                         const vk::ImageCreateInfo& createInfo, vk::Image handle) :
+VulkanImage::VulkanImage(
+    rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo, vk::Image handle) :
     m_device(std::move(device)),
     m_handle(handle),
     m_flags(createInfo.flags),
@@ -120,11 +118,9 @@ rad::Ref<VulkanImage> VulkanImage::Create(
 }
 
 rad::Ref<VulkanImage> VulkanImage::WrapBorrowed(
-    rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
-    vk::Image handle)
+    rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo, vk::Image handle)
 {
-    return rad::Ref<VulkanImage>{
-        new VulkanImage(std::move(device), createInfo, handle)};
+    return rad::Ref<VulkanImage>{new VulkanImage(std::move(device), createInfo, handle)};
 }
 
 VulkanImage::~VulkanImage()
@@ -145,8 +141,8 @@ const vk::detail::DispatchLoaderDynamic& VulkanImage::GetDispatcher() const noex
 }
 
 rad::Ref<VulkanImageView> VulkanImage::CreateView(
-    vk::ImageViewType type, vk::Format format,
-    const vk::ImageSubresourceRange& range, vk::ComponentMapping components)
+    vk::ImageViewType type, vk::Format format, const vk::ImageSubresourceRange& range,
+    vk::ComponentMapping components)
 {
     ValidateSubresourceRange(range, m_mipLevels, m_arrayLayers);
 
@@ -157,12 +153,10 @@ rad::Ref<VulkanImageView> VulkanImage::CreateView(
     createInfo.components = components;
     createInfo.subresourceRange = range;
 
-    return rad::Ref<VulkanImageView>{
-        new VulkanImageView(rad::Ref<VulkanImage>{this}, createInfo)};
+    return rad::Ref<VulkanImageView>{new VulkanImageView(rad::Ref<VulkanImage>{this}, createInfo)};
 }
 
-rad::Ref<VulkanImageView> VulkanImage::CreateView(vk::ImageViewType type,
-                                                  vk::Format format)
+rad::Ref<VulkanImageView> VulkanImage::CreateView(vk::ImageViewType type, vk::Format format)
 {
     vk::ImageSubresourceRange range;
     range.aspectMask = GetDefaultAspectMask(format);
@@ -178,12 +172,10 @@ rad::Ref<VulkanImageView> VulkanImage::CreateView(vk::ImageViewType type)
     return CreateView(type, m_format);
 }
 
-rad::Ref<VulkanImageView> VulkanImage::CreateView2D(uint32_t baseMipLevel,
-                                                    uint32_t levelCount,
-                                                    uint32_t baseArrayLayer)
+rad::Ref<VulkanImageView> VulkanImage::CreateView2D(
+    uint32_t baseMipLevel, uint32_t levelCount, uint32_t baseArrayLayer)
 {
-    if (baseMipLevel >= m_mipLevels || levelCount == 0 ||
-        levelCount > m_mipLevels - baseMipLevel)
+    if (baseMipLevel >= m_mipLevels || levelCount == 0 || levelCount > m_mipLevels - baseMipLevel)
     {
         throw std::out_of_range("VulkanImageView mip range is outside the image");
     }
@@ -201,8 +193,8 @@ rad::Ref<VulkanImageView> VulkanImage::CreateView2D(uint32_t baseMipLevel,
     return CreateView(vk::ImageViewType::e2D, m_format, range);
 }
 
-VulkanImageView::VulkanImageView(rad::Ref<VulkanImage> image,
-                                 const vk::ImageViewCreateInfo& createInfo) :
+VulkanImageView::VulkanImageView(
+    rad::Ref<VulkanImage> image, const vk::ImageViewCreateInfo& createInfo) :
     m_image(std::move(image)),
     m_type(createInfo.viewType),
     m_format(createInfo.format),
@@ -219,8 +211,7 @@ VulkanImageView::VulkanImageView(rad::Ref<VulkanImage> image,
             "VulkanImageView create info must reference the supplied VulkanImage");
     }
 
-    m_handle =
-        GetDevice()->GetHandle().createImageView(createInfo, nullptr, GetDispatcher());
+    m_handle = GetDevice()->GetHandle().createImageView(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanImageView::~VulkanImageView()

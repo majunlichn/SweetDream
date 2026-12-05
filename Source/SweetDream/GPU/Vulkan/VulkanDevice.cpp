@@ -24,8 +24,9 @@
 namespace sd
 {
 
-VulkanDevice::VulkanDevice(rad::Ref<VulkanInstance> instance, vk::PhysicalDevice physicalDevice,
-                           vk::SurfaceKHR presentSurface) :
+VulkanDevice::VulkanDevice(
+    rad::Ref<VulkanInstance> instance, vk::PhysicalDevice physicalDevice,
+    vk::SurfaceKHR presentSurface) :
     m_instance(std::move(instance)),
     m_physicalDevice(physicalDevice)
 {
@@ -45,9 +46,8 @@ VulkanDevice::VulkanDevice(rad::Ref<VulkanInstance> instance, vk::PhysicalDevice
         QueryPropertiesAndFeatures();
         SelectQueueFamilies(presentSurface);
 
-        const auto availableExtensions =
-            m_physicalDevice.enumerateDeviceExtensionProperties(nullptr,
-                                                                 m_instance->GetDispatcher());
+        const auto availableExtensions = m_physicalDevice.enumerateDeviceExtensionProperties(
+            nullptr, m_instance->GetDispatcher());
         if (m_instance->IsExtensionEnabled(VK_KHR_SURFACE_EXTENSION_NAME) &&
             Contains(availableExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
         {
@@ -102,18 +102,16 @@ VulkanDevice::VulkanDevice(rad::Ref<VulkanInstance> instance, vk::PhysicalDevice
             createInfo.pEnabledFeatures = &m_features;
         }
 
-        m_handle = m_physicalDevice.createDevice(createInfo, nullptr,
-                                                  m_instance->GetDispatcher());
+        m_handle = m_physicalDevice.createDevice(createInfo, nullptr, m_instance->GetDispatcher());
         // Initialize in two stages instead of relying on the legacy overload whose
         // vkGetDeviceProcAddr argument changed between Vulkan-Hpp versions.
-        m_dispatcher.init(m_instance->GetHandle(),
-                          m_instance->GetDispatcher().vkGetInstanceProcAddr);
+        m_dispatcher.init(
+            m_instance->GetHandle(), m_instance->GetDispatcher().vkGetInstanceProcAddr);
         m_dispatcher.init(m_handle);
         InitializeQueues();
 
         VmaVulkanFunctions vulkanFunctions = {};
-        vulkanFunctions.vkGetInstanceProcAddr =
-            m_instance->GetDispatcher().vkGetInstanceProcAddr;
+        vulkanFunctions.vkGetInstanceProcAddr = m_instance->GetDispatcher().vkGetInstanceProcAddr;
         vulkanFunctions.vkGetDeviceProcAddr = m_dispatcher.vkGetDeviceProcAddr;
 
         VmaAllocatorCreateInfo allocatorCreateInfo = {};
@@ -156,8 +154,7 @@ VulkanDevice::~VulkanDevice()
         }
         catch (const std::exception& exception)
         {
-            SD_LOG(err, "Failed to wait for Vulkan device '{}': {}", GetName(),
-                   exception.what());
+            SD_LOG(err, "Failed to wait for Vulkan device '{}': {}", GetName(), exception.what());
         }
     }
 
@@ -194,8 +191,8 @@ std::vector<vk::PresentModeKHR> VulkanDevice::GetPresentModes(vk::SurfaceKHR sur
 
 bool VulkanDevice::GetSurfaceSupport(vk::SurfaceKHR surface, uint32_t queueFamilyIndex) const
 {
-    return m_physicalDevice.getSurfaceSupportKHR(queueFamilyIndex, surface,
-                                                 m_instance->GetDispatcher());
+    return m_physicalDevice.getSurfaceSupportKHR(
+        queueFamilyIndex, surface, m_instance->GetDispatcher());
 }
 
 VulkanQueue* VulkanDevice::GetQueue(VulkanQueueFamily queueFamily) noexcept
@@ -239,16 +236,14 @@ void VulkanDevice::UpdateDescriptorSets(
 }
 
 rad::Ref<VulkanSwapchain> VulkanDevice::CreateSwapchain(
-    rad::Ref<VulkanSurface> surface,
-    const vk::SwapchainCreateInfoKHR& createInfo)
+    rad::Ref<VulkanSurface> surface, const vk::SwapchainCreateInfoKHR& createInfo)
 {
-    return rad::Ref<VulkanSwapchain>{new VulkanSwapchain(
-        rad::Ref<VulkanDevice>{this}, std::move(surface), createInfo)};
+    return rad::Ref<VulkanSwapchain>{
+        new VulkanSwapchain(rad::Ref<VulkanDevice>{this}, std::move(surface), createInfo)};
 }
 
 rad::Ref<VulkanBuffer> VulkanDevice::CreateBuffer(
-    const vk::BufferCreateInfo& createInfo,
-    const VmaAllocationCreateInfo& allocationCreateInfo)
+    const vk::BufferCreateInfo& createInfo, const VmaAllocationCreateInfo& allocationCreateInfo)
 {
     return rad::Ref<VulkanBuffer>{
         new VulkanBuffer(rad::Ref<VulkanDevice>{this}, createInfo, allocationCreateInfo)};
@@ -258,8 +253,8 @@ rad::Ref<VulkanBuffer> VulkanDevice::CreateBuffer(
     vk::DeviceSize size, vk::BufferUsageFlags usage, VmaMemoryUsage memoryUsage,
     VmaAllocationCreateFlags allocationFlags)
 {
-    return VulkanBuffer::Create(rad::Ref<VulkanDevice>{this}, size, usage, memoryUsage,
-                                allocationFlags);
+    return VulkanBuffer::Create(
+        rad::Ref<VulkanDevice>{this}, size, usage, memoryUsage, allocationFlags);
 }
 
 rad::Ref<VulkanBuffer> VulkanDevice::CreateUniformBuffer(
@@ -271,8 +266,8 @@ rad::Ref<VulkanBuffer> VulkanDevice::CreateUniformBuffer(
     bufferInfo.sharingMode = vk::SharingMode::eExclusive;
 
     VmaAllocationCreateInfo allocationInfo = {};
-    allocationInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                           VMA_ALLOCATION_CREATE_MAPPED_BIT;
+    allocationInfo.flags =
+        VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
     allocationInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
     allocationInfo.requiredFlags =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -298,43 +293,42 @@ rad::Ref<VulkanBuffer> VulkanDevice::CreateUploadBuffer(
 rad::Ref<VulkanBuffer> VulkanDevice::CreateVertexBuffer(
     vk::DeviceSize size, vk::BufferUsageFlags additionalUsage)
 {
-    return CreateBuffer(size, vk::BufferUsageFlagBits::eVertexBuffer |
-                                  vk::BufferUsageFlagBits::eTransferDst |
-                                  additionalUsage,
-                        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
+    return CreateBuffer(
+        size,
+        vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst |
+            additionalUsage,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
 }
 
 rad::Ref<VulkanBuffer> VulkanDevice::CreateIndexBuffer(
     vk::DeviceSize size, vk::BufferUsageFlags additionalUsage)
 {
-    return CreateBuffer(size, vk::BufferUsageFlagBits::eIndexBuffer |
-                                  vk::BufferUsageFlagBits::eTransferDst |
-                                  additionalUsage,
-                        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
+    return CreateBuffer(
+        size,
+        vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst |
+            additionalUsage,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
 }
 
 rad::Ref<VulkanBuffer> VulkanDevice::CreateStorageBuffer(
     vk::DeviceSize size, vk::BufferUsageFlags additionalUsage)
 {
-    return CreateBuffer(size, vk::BufferUsageFlagBits::eStorageBuffer |
-                                  vk::BufferUsageFlagBits::eTransferSrc |
-                                  vk::BufferUsageFlagBits::eTransferDst |
-                                  additionalUsage,
-                        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
+    return CreateBuffer(
+        size,
+        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferSrc |
+            vk::BufferUsageFlagBits::eTransferDst | additionalUsage,
+        VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
 }
 
 rad::Ref<VulkanImage> VulkanDevice::CreateImage(
-    const vk::ImageCreateInfo& createInfo,
-    const VmaAllocationCreateInfo& allocationCreateInfo)
+    const vk::ImageCreateInfo& createInfo, const VmaAllocationCreateInfo& allocationCreateInfo)
 {
-    return VulkanImage::Create(rad::Ref<VulkanDevice>{this}, createInfo,
-                               allocationCreateInfo);
+    return VulkanImage::Create(rad::Ref<VulkanDevice>{this}, createInfo, allocationCreateInfo);
 }
 
 rad::Ref<VulkanImage> VulkanDevice::CreateImage2D(
-    uint32_t width, uint32_t height, vk::Format format,
-    vk::ImageUsageFlags usage, VmaMemoryUsage memoryUsage,
-    VmaAllocationCreateFlags allocationFlags, uint32_t mipLevels,
+    uint32_t width, uint32_t height, vk::Format format, vk::ImageUsageFlags usage,
+    VmaMemoryUsage memoryUsage, VmaAllocationCreateFlags allocationFlags, uint32_t mipLevels,
     uint32_t arrayLayers, vk::SampleCountFlagBits samples, vk::ImageTiling tiling)
 {
     vk::ImageCreateInfo createInfo;
@@ -355,16 +349,14 @@ rad::Ref<VulkanImage> VulkanDevice::CreateImage2D(
     return CreateImage(createInfo, allocationCreateInfo);
 }
 
-rad::Ref<VulkanSampler> VulkanDevice::CreateSampler(
-    const vk::SamplerCreateInfo& createInfo)
+rad::Ref<VulkanSampler> VulkanDevice::CreateSampler(const vk::SamplerCreateInfo& createInfo)
 {
-    return rad::Ref<VulkanSampler>{
-        new VulkanSampler(rad::Ref<VulkanDevice>{this}, createInfo)};
+    return rad::Ref<VulkanSampler>{new VulkanSampler(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
 rad::Ref<VulkanSampler> VulkanDevice::CreateSampler(
-    vk::Filter filter, vk::SamplerAddressMode addressMode,
-    vk::SamplerMipmapMode mipmapMode, float maxLod)
+    vk::Filter filter, vk::SamplerAddressMode addressMode, vk::SamplerMipmapMode mipmapMode,
+    float maxLod)
 {
     vk::SamplerCreateInfo createInfo;
     createInfo.magFilter = filter;
@@ -377,11 +369,9 @@ rad::Ref<VulkanSampler> VulkanDevice::CreateSampler(
     return CreateSampler(createInfo);
 }
 
-rad::Ref<VulkanFence> VulkanDevice::CreateFence(
-    const vk::FenceCreateInfo& createInfo)
+rad::Ref<VulkanFence> VulkanDevice::CreateFence(const vk::FenceCreateInfo& createInfo)
 {
-    return rad::Ref<VulkanFence>{
-        new VulkanFence(rad::Ref<VulkanDevice>{this}, createInfo)};
+    return rad::Ref<VulkanFence>{new VulkanFence(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
 rad::Ref<VulkanFence> VulkanDevice::CreateFence(bool signaled)
@@ -394,11 +384,9 @@ rad::Ref<VulkanFence> VulkanDevice::CreateFence(bool signaled)
     return CreateFence(createInfo);
 }
 
-rad::Ref<VulkanSemaphore> VulkanDevice::CreateSemaphore(
-    const vk::SemaphoreCreateInfo& createInfo)
+rad::Ref<VulkanSemaphore> VulkanDevice::CreateSemaphore(const vk::SemaphoreCreateInfo& createInfo)
 {
-    return rad::Ref<VulkanSemaphore>{
-        new VulkanSemaphore(rad::Ref<VulkanDevice>{this}, createInfo)};
+    return rad::Ref<VulkanSemaphore>{new VulkanSemaphore(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
 rad::Ref<VulkanSemaphore> VulkanDevice::CreateSemaphore()
@@ -406,11 +394,9 @@ rad::Ref<VulkanSemaphore> VulkanDevice::CreateSemaphore()
     return CreateSemaphore(vk::SemaphoreCreateInfo{});
 }
 
-rad::Ref<VulkanEvent> VulkanDevice::CreateEvent(
-    const vk::EventCreateInfo& createInfo)
+rad::Ref<VulkanEvent> VulkanDevice::CreateEvent(const vk::EventCreateInfo& createInfo)
 {
-    return rad::Ref<VulkanEvent>{
-        new VulkanEvent(rad::Ref<VulkanDevice>{this}, createInfo)};
+    return rad::Ref<VulkanEvent>{new VulkanEvent(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
 rad::Ref<VulkanEvent> VulkanDevice::CreateEvent()
@@ -427,21 +413,17 @@ rad::Ref<VulkanCommandPool> VulkanDevice::CreateCommandPool(
 
 rad::Ref<VulkanUploader> VulkanDevice::CreateUploader()
 {
-    return rad::Ref<VulkanUploader>{
-        new VulkanUploader(rad::Ref<VulkanDevice>{this})};
+    return rad::Ref<VulkanUploader>{new VulkanUploader(rad::Ref<VulkanDevice>{this})};
 }
 
-rad::Ref<VulkanQueryPool> VulkanDevice::CreateQueryPool(
-    const vk::QueryPoolCreateInfo& createInfo)
+rad::Ref<VulkanQueryPool> VulkanDevice::CreateQueryPool(const vk::QueryPoolCreateInfo& createInfo)
 {
-    return rad::Ref<VulkanQueryPool>{
-        new VulkanQueryPool(rad::Ref<VulkanDevice>{this}, createInfo)};
+    return rad::Ref<VulkanQueryPool>{new VulkanQueryPool(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
 rad::Ref<VulkanQueryPool> VulkanDevice::CreateQueryPool(
     vk::QueryType queryType, uint32_t queryCount,
-    vk::QueryPipelineStatisticFlags pipelineStatistics,
-    vk::QueryPoolCreateFlags flags)
+    vk::QueryPipelineStatisticFlags pipelineStatistics, vk::QueryPoolCreateFlags flags)
 {
     vk::QueryPoolCreateInfo createInfo;
     createInfo.flags = flags;
@@ -461,8 +443,7 @@ rad::Ref<VulkanRenderPass> VulkanDevice::CreateRenderPass(
 rad::Ref<VulkanRenderPass> VulkanDevice::CreateRenderPass(
     vk::ArrayProxy<const vk::AttachmentDescription> attachments,
     vk::ArrayProxy<const vk::SubpassDescription> subpasses,
-    vk::ArrayProxy<const vk::SubpassDependency> dependencies,
-    vk::RenderPassCreateFlags flags)
+    vk::ArrayProxy<const vk::SubpassDependency> dependencies, vk::RenderPassCreateFlags flags)
 {
     vk::RenderPassCreateInfo createInfo;
     createInfo.flags = flags;
@@ -483,9 +464,8 @@ rad::Ref<VulkanFramebuffer> VulkanDevice::CreateFramebuffer(
 }
 
 rad::Ref<VulkanFramebuffer> VulkanDevice::CreateFramebuffer(
-    rad::Ref<VulkanRenderPass> renderPass,
-    std::vector<rad::Ref<VulkanImageView>> attachments, uint32_t width,
-    uint32_t height, uint32_t layers)
+    rad::Ref<VulkanRenderPass> renderPass, std::vector<rad::Ref<VulkanImageView>> attachments,
+    uint32_t width, uint32_t height, uint32_t layers)
 {
     VulkanFramebufferCreateInfo createInfo;
     createInfo.m_renderPass = std::move(renderPass);
@@ -503,8 +483,7 @@ rad::Ref<VulkanShaderModule> VulkanDevice::CreateShaderModule(
         new VulkanShaderModule(rad::Ref<VulkanDevice>{this}, createInfo)};
 }
 
-rad::Ref<VulkanShaderModule> VulkanDevice::CreateShaderModule(
-    std::span<const uint32_t> spirv)
+rad::Ref<VulkanShaderModule> VulkanDevice::CreateShaderModule(std::span<const uint32_t> spirv)
 {
     if (spirv.empty())
     {
@@ -549,8 +528,7 @@ rad::Ref<VulkanPipelineLayout> VulkanDevice::CreatePipelineLayout(
     {
         if (!setLayout)
         {
-            throw std::invalid_argument(
-                "Pipeline layout set layouts must contain valid layouts");
+            throw std::invalid_argument("Pipeline layout set layouts must contain valid layouts");
         }
         if (setLayout->GetDevice() != this)
         {
@@ -577,8 +555,8 @@ rad::Ref<VulkanComputePipeline> VulkanDevice::CreateComputePipeline(
 }
 
 rad::Ref<VulkanComputePipeline> VulkanDevice::CreateComputePipeline(
-    rad::Ref<VulkanShaderModule> shaderModule,
-    rad::Ref<VulkanPipelineLayout> layout, std::string_view entryPoint)
+    rad::Ref<VulkanShaderModule> shaderModule, rad::Ref<VulkanPipelineLayout> layout,
+    std::string_view entryPoint)
 {
     VulkanComputePipelineCreateInfo createInfo;
     createInfo.m_stage.m_stage = vk::ShaderStageFlagBits::eCompute;
@@ -681,8 +659,8 @@ void VulkanDevice::SelectQueueFamilies(vk::SurfaceKHR presentSurface)
         SD_LOG(info, "Queue family #{}: flags={}", index, vk::to_string(properties.queueFlags));
     }
 
-    const auto findQueueFamily = [this](vk::QueueFlags required, vk::QueueFlags excluded)
-        -> uint32_t
+    const auto findQueueFamily =
+        [this](vk::QueueFlags required, vk::QueueFlags excluded) -> uint32_t
     {
         for (uint32_t index = 0; index < m_queueFamilyProperties.size(); ++index)
         {
@@ -721,10 +699,11 @@ void VulkanDevice::SelectQueueFamilies(vk::SurfaceKHR presentSurface)
         }
         else
         {
-            SD_LOG(warn,
-                   "No graphics queue family can present to the given surface; "
-                   "using graphics family #{}",
-                   graphicsQueueFamilyIndex);
+            SD_LOG(
+                warn,
+                "No graphics queue family can present to the given surface; "
+                "using graphics family #{}",
+                graphicsQueueFamilyIndex);
         }
     }
 
@@ -735,19 +714,15 @@ void VulkanDevice::SelectQueueFamilies(vk::SurfaceKHR presentSurface)
         findQueueFamily(vk::QueueFlagBits::eCompute, vk::QueueFlagBits::eGraphics);
     if (computeQueueFamilyIndex == VK_QUEUE_FAMILY_IGNORED)
     {
-        computeQueueFamilyIndex =
-            findQueueFamily(vk::QueueFlagBits::eCompute, vk::QueueFlags{});
+        computeQueueFamilyIndex = findQueueFamily(vk::QueueFlagBits::eCompute, vk::QueueFlags{});
     }
-    m_queueFamilyIndices[rad::UnderlyingCast(VulkanQueueFamily::Compute)] =
-        computeQueueFamilyIndex;
+    m_queueFamilyIndices[rad::UnderlyingCast(VulkanQueueFamily::Compute)] = computeQueueFamilyIndex;
 
-    uint32_t transferQueueFamilyIndex =
-        findQueueFamily(vk::QueueFlagBits::eTransfer,
-                        vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute);
+    uint32_t transferQueueFamilyIndex = findQueueFamily(
+        vk::QueueFlagBits::eTransfer, vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute);
     if (transferQueueFamilyIndex == VK_QUEUE_FAMILY_IGNORED)
     {
-        transferQueueFamilyIndex =
-            findQueueFamily(vk::QueueFlagBits::eTransfer, vk::QueueFlags{});
+        transferQueueFamilyIndex = findQueueFamily(vk::QueueFlagBits::eTransfer, vk::QueueFlags{});
     }
     m_queueFamilyIndices[rad::UnderlyingCast(VulkanQueueFamily::Transfer)] =
         transferQueueFamilyIndex;
@@ -760,14 +735,12 @@ void VulkanDevice::SelectQueueFamilies(vk::SurfaceKHR presentSurface)
     }
 
     const auto queueFamilyIndexString = [](uint32_t index)
-    {
-        return index == VK_QUEUE_FAMILY_IGNORED ? std::string{"N/A"}
-                                                : "#" + std::to_string(index);
-    };
-    SD_LOG(info, "Selected queue families: Graphics={}; Compute={}; Transfer={}",
-           queueFamilyIndexString(graphicsQueueFamilyIndex),
-           queueFamilyIndexString(computeQueueFamilyIndex),
-           queueFamilyIndexString(transferQueueFamilyIndex));
+    { return index == VK_QUEUE_FAMILY_IGNORED ? std::string{"N/A"} : "#" + std::to_string(index); };
+    SD_LOG(
+        info, "Selected queue families: Graphics={}; Compute={}; Transfer={}",
+        queueFamilyIndexString(graphicsQueueFamilyIndex),
+        queueFamilyIndexString(computeQueueFamilyIndex),
+        queueFamilyIndexString(transferQueueFamilyIndex));
 }
 
 } // namespace sd

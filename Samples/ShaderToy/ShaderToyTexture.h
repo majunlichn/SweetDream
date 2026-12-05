@@ -13,7 +13,7 @@ struct Texture
     rad::Ref<sd::VulkanImageView> view;
 };
 
-[[nodiscard]] Texture LoadTexture(sd::VulkanDevice* device, const rad::FilePath& path,
-                                  bool vflip, bool mipmaps);
+[[nodiscard]] Texture LoadTexture(
+    sd::VulkanDevice* device, const rad::FilePath& path, bool vflip, bool mipmaps);
 
 } // namespace shadertoy

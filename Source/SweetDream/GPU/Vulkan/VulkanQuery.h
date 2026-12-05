@@ -12,8 +12,7 @@ class VulkanDevice;
 class VulkanQueryPool : public rad::RefCounted<VulkanQueryPool>
 {
 public:
-    VulkanQueryPool(rad::Ref<VulkanDevice> device,
-                    const vk::QueryPoolCreateInfo& createInfo);
+    VulkanQueryPool(rad::Ref<VulkanDevice> device, const vk::QueryPoolCreateInfo& createInfo);
     ~VulkanQueryPool();
 
     VulkanQueryPool(const VulkanQueryPool&) = delete;
@@ -39,8 +38,7 @@ public:
         uint32_t firstQuery, uint32_t queryCount, std::span<T> data,
         vk::DeviceSize stride = sizeof(T), vk::QueryResultFlags flags = {}) const
     {
-        return GetResults(firstQuery, queryCount, data.size_bytes(), data.data(), stride,
-                          flags);
+        return GetResults(firstQuery, queryCount, data.size_bytes(), data.data(), stride, flags);
     }
 
 private:

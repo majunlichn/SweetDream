@@ -8,9 +8,9 @@
 namespace sd
 {
 
-VulkanBuffer::VulkanBuffer(rad::Ref<VulkanDevice> device,
-                           const vk::BufferCreateInfo& bufferInfo,
-                           const VmaAllocationCreateInfo& allocCreateInfo) :
+VulkanBuffer::VulkanBuffer(
+    rad::Ref<VulkanDevice> device, const vk::BufferCreateInfo& bufferInfo,
+    const VmaAllocationCreateInfo& allocCreateInfo) :
     m_device(std::move(device)),
     m_size(bufferInfo.size),
     m_usage(bufferInfo.usage)
@@ -27,8 +27,7 @@ VulkanBuffer::VulkanBuffer(rad::Ref<VulkanDevice> device,
     m_handle = buffer;
 
     VkMemoryPropertyFlags memoryPropertyFlags = 0;
-    vmaGetAllocationMemoryProperties(m_device->GetAllocator(), m_alloc,
-                                     &memoryPropertyFlags);
+    vmaGetAllocationMemoryProperties(m_device->GetAllocator(), m_alloc, &memoryPropertyFlags);
     m_memPropFlags = vk::MemoryPropertyFlags{memoryPropertyFlags};
 }
 
@@ -56,8 +55,7 @@ rad::Ref<VulkanBuffer> VulkanBuffer::Create(
     allocCreateInfo.flags = allocFlags;
     allocCreateInfo.usage = memoryUsage;
 
-    return rad::Ref<VulkanBuffer>{
-        new VulkanBuffer(std::move(device), bufferInfo, allocCreateInfo)};
+    return rad::Ref<VulkanBuffer>{new VulkanBuffer(std::move(device), bufferInfo, allocCreateInfo)};
 }
 
 const vk::detail::DispatchLoaderDynamic& VulkanBuffer::GetDispatcher() const noexcept
@@ -93,28 +91,26 @@ void VulkanBuffer::ReadHost(void* data, vk::DeviceSize size, vk::DeviceSize offs
     }
     if (offset > m_size || size > m_size - offset)
     {
-        throw std::out_of_range(
-            "VulkanBuffer::ReadHost range exceeds the buffer size");
+        throw std::out_of_range("VulkanBuffer::ReadHost range exceeds the buffer size");
     }
 
     void* mappedMemory = MapMemory();
     VkResult invalidateResult = VK_SUCCESS;
     if (!IsHostCoherent())
     {
-        invalidateResult =
-            vmaInvalidateAllocation(m_device->GetAllocator(), m_alloc, offset, size);
+        invalidateResult = vmaInvalidateAllocation(m_device->GetAllocator(), m_alloc, offset, size);
     }
     if (invalidateResult == VK_SUCCESS)
     {
-        std::memcpy(data, static_cast<const std::byte*>(mappedMemory) + offset,
-                    static_cast<std::size_t>(size));
+        std::memcpy(
+            data, static_cast<const std::byte*>(mappedMemory) + offset,
+            static_cast<std::size_t>(size));
     }
     UnmapMemory();
     SD_CHECK_VKRESULT(invalidateResult);
 }
 
-void VulkanBuffer::WriteHost(const void* data, vk::DeviceSize size,
-                             vk::DeviceSize offset)
+void VulkanBuffer::WriteHost(const void* data, vk::DeviceSize size, vk::DeviceSize offset)
 {
     if (size == 0)
     {
@@ -130,27 +126,23 @@ void VulkanBuffer::WriteHost(const void* data, vk::DeviceSize size,
     }
     if (offset > m_size || size > m_size - offset)
     {
-        throw std::out_of_range(
-            "VulkanBuffer::WriteHost range exceeds the buffer size");
+        throw std::out_of_range("VulkanBuffer::WriteHost range exceeds the buffer size");
     }
 
     void* mappedMemory = MapMemory();
-    std::memcpy(static_cast<std::byte*>(mappedMemory) + offset, data,
-                static_cast<std::size_t>(size));
+    std::memcpy(
+        static_cast<std::byte*>(mappedMemory) + offset, data, static_cast<std::size_t>(size));
     VkResult flushResult = VK_SUCCESS;
     if (!IsHostCoherent())
     {
-        flushResult =
-            vmaFlushAllocation(m_device->GetAllocator(), m_alloc, offset, size);
+        flushResult = vmaFlushAllocation(m_device->GetAllocator(), m_alloc, offset, size);
     }
     UnmapMemory();
     SD_CHECK_VKRESULT(flushResult);
 }
 
-rad::Ref<VulkanBufferView> VulkanBuffer::CreateView(vk::Format format,
-                                                    vk::DeviceSize offset,
-                                                    vk::DeviceSize range,
-                                                    vk::BufferViewCreateFlags flags)
+rad::Ref<VulkanBufferView> VulkanBuffer::CreateView(
+    vk::Format format, vk::DeviceSize offset, vk::DeviceSize range, vk::BufferViewCreateFlags flags)
 {
     vk::BufferViewCreateInfo createInfo;
     createInfo.flags = flags;
@@ -163,8 +155,8 @@ rad::Ref<VulkanBufferView> VulkanBuffer::CreateView(vk::Format format,
         new VulkanBufferView(rad::Ref<VulkanBuffer>{this}, createInfo)};
 }
 
-VulkanBufferView::VulkanBufferView(rad::Ref<VulkanBuffer> buffer,
-                                   const vk::BufferViewCreateInfo& createInfo) :
+VulkanBufferView::VulkanBufferView(
+    rad::Ref<VulkanBuffer> buffer, const vk::BufferViewCreateInfo& createInfo) :
     m_buffer(std::move(buffer)),
     m_format(createInfo.format),
     m_offset(createInfo.offset),
@@ -180,8 +172,7 @@ VulkanBufferView::VulkanBufferView(rad::Ref<VulkanBuffer> buffer,
             "VulkanBufferView create info must reference the supplied VulkanBuffer");
     }
 
-    m_handle = GetDevice()->GetHandle().createBufferView(createInfo, nullptr,
-                                                         GetDispatcher());
+    m_handle = GetDevice()->GetHandle().createBufferView(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanBufferView::~VulkanBufferView()

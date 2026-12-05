@@ -17,8 +17,7 @@ namespace shadertoy
 namespace
 {
 
-void CheckKeys(const rad::JsonObject& object,
-               std::initializer_list<std::string_view> allowed)
+void CheckKeys(const rad::JsonObject& object, std::initializer_list<std::string_view> allowed)
 {
     for (const auto& member : object)
     {
@@ -29,8 +28,8 @@ void CheckKeys(const rad::JsonObject& object,
         }
         if (!known)
         {
-            throw std::invalid_argument("Unknown configuration field: " +
-                                        std::string(member.key()));
+            throw std::invalid_argument(
+                "Unknown configuration field: " + std::string(member.key()));
         }
     }
 }
@@ -45,8 +44,9 @@ std::string GetString(const rad::JsonObject& object, std::string_view key)
     return std::string(value->as_string());
 }
 
-bool GetChoice(const rad::JsonObject& object, std::string_view key,
-               std::string_view defaultValue, std::string_view alternative)
+bool GetChoice(
+    const rad::JsonObject& object, std::string_view key, std::string_view defaultValue,
+    std::string_view alternative)
 {
     if (!object.contains(key))
     {
@@ -97,8 +97,7 @@ bool GetBool(const rad::JsonObject& object, std::string_view key)
 }
 
 InputChannelConfig ParseInputChannel(
-    const rad::JsonObject& object,
-    const std::unordered_map<std::string, std::size_t>& passIndices)
+    const rad::JsonObject& object, const std::unordered_map<std::string, std::size_t>& passIndices)
 {
     CheckKeys(object, {"name", "filter", "wrap", "vflip"});
     InputChannelConfig input;
@@ -116,18 +115,15 @@ InputChannelConfig ParseInputChannel(
 
 uint32_t GetInteger(const rad::JsonValue& value, uint32_t maximum)
 {
-    if ((!value.is_int64() && !value.is_uint64()) ||
-        (value.is_int64() && value.as_int64() < 0))
+    if ((!value.is_int64() && !value.is_uint64()) || (value.is_int64() && value.as_int64() < 0))
     {
-        throw std::invalid_argument("Expected an integer in [0, " +
-                                    std::to_string(maximum) + "]");
+        throw std::invalid_argument("Expected an integer in [0, " + std::to_string(maximum) + "]");
     }
-    const uint64_t integer = value.is_uint64() ? value.as_uint64()
-                                               : static_cast<uint64_t>(value.as_int64());
+    const uint64_t integer =
+        value.is_uint64() ? value.as_uint64() : static_cast<uint64_t>(value.as_int64());
     if (integer > maximum)
     {
-        throw std::invalid_argument("Expected an integer in [0, " +
-                                    std::to_string(maximum) + "]");
+        throw std::invalid_argument("Expected an integer in [0, " + std::to_string(maximum) + "]");
     }
     return static_cast<uint32_t>(integer);
 }
@@ -136,11 +132,12 @@ uint32_t ParseInteger(std::string_view text, uint32_t minimum, uint32_t maximum)
 {
     uint32_t value = 0;
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
-        value < minimum || value > maximum)
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < minimum ||
+        value > maximum)
     {
-        throw std::invalid_argument("Expected an integer in [" + std::to_string(minimum) +
-                                    ", " + std::to_string(maximum) + "]: " + std::string(text));
+        throw std::invalid_argument(
+            "Expected an integer in [" + std::to_string(minimum) + ", " + std::to_string(maximum) +
+            "]: " + std::string(text));
     }
     return value;
 }
@@ -172,8 +169,9 @@ CommandLineOptions ParseCommandLineOptions(std::span<const std::string> argument
         {
             options.validate = true;
         }
-        else if (argument == "--width" || argument == "--height" ||
-                 argument == "--config" || argument == "--frames" || argument == "--gpu-index")
+        else if (
+            argument == "--width" || argument == "--height" || argument == "--config" ||
+            argument == "--frames" || argument == "--gpu-index")
         {
             if (++i == arguments.size())
             {
@@ -185,13 +183,13 @@ CommandLineOptions ParseCommandLineOptions(std::span<const std::string> argument
             }
             else
             {
-                const uint32_t maximum = argument == "--gpu-index"
-                                             ? std::numeric_limits<uint32_t>::max()
-                                             : argument == "--frames"
-                                                   ? static_cast<uint32_t>(std::numeric_limits<int32_t>::max())
-                                                   : static_cast<uint32_t>(std::numeric_limits<int>::max());
-                const uint32_t value = ParseInteger(
-                    arguments[i], argument == "--gpu-index" ? 0 : 1, maximum);
+                const uint32_t maximum =
+                    argument == "--gpu-index" ? std::numeric_limits<uint32_t>::max()
+                    : argument == "--frames"
+                        ? static_cast<uint32_t>(std::numeric_limits<int32_t>::max())
+                        : static_cast<uint32_t>(std::numeric_limits<int>::max());
+                const uint32_t value =
+                    ParseInteger(arguments[i], argument == "--gpu-index" ? 0 : 1, maximum);
                 if (argument == "--width")
                 {
                     options.width = static_cast<int>(value);
@@ -279,8 +277,8 @@ EffectConfig ParseEffectConfig(const std::string& json, const rad::FilePath& dir
             }
             for (std::size_t i = 0; i < 2; ++i)
             {
-                pass.size[i] = GetInteger(size->as_array()[i],
-                                          static_cast<uint32_t>(std::numeric_limits<int>::max()));
+                pass.size[i] = GetInteger(
+                    size->as_array()[i], static_cast<uint32_t>(std::numeric_limits<int>::max()));
                 if (pass.size[i] == 0)
                 {
                     throw std::invalid_argument("Buffer dimensions must be positive");

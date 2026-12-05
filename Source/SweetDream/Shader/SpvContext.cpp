@@ -12,8 +12,8 @@ using DiagnosticPtr = std::unique_ptr<spv_diagnostic_t, decltype(&spvDiagnosticD
 using BinaryPtr = std::unique_ptr<spv_binary_t, decltype(&spvBinaryDestroy)>;
 using TextPtr = std::unique_ptr<spv_text_t, decltype(&spvTextDestroy)>;
 
-[[nodiscard]] SpvError MakeError(spv_result_t result, const DiagnosticPtr& diagnostic,
-                                 std::string fallbackMessage)
+[[nodiscard]] SpvError MakeError(
+    spv_result_t result, const DiagnosticPtr& diagnostic, std::string fallbackMessage)
 {
     SpvError error;
     error.result = result;
@@ -33,8 +33,9 @@ using TextPtr = std::unique_ptr<spv_text_t, decltype(&spvTextDestroy)>;
 
 [[nodiscard]] SpvError MakeContextError()
 {
-    return SpvError{SPV_ERROR_INVALID_VALUE,
-                    "SPIRV-Tools could not create a context for the target environment"};
+    return SpvError{
+        SPV_ERROR_INVALID_VALUE,
+        "SPIRV-Tools could not create a context for the target environment"};
 }
 
 } // namespace
@@ -55,8 +56,7 @@ spv_target_env SpvContext::GetTargetEnv() const noexcept
     return m_targetEnv;
 }
 
-rad::Result<void, SpvError> SpvContext::Validate(const uint32_t* binary,
-                                                 size_t wordCount) const
+rad::Result<void, SpvError> SpvContext::Validate(const uint32_t* binary, size_t wordCount) const
 {
     if (m_spvContext == nullptr)
     {
@@ -64,23 +64,19 @@ rad::Result<void, SpvError> SpvContext::Validate(const uint32_t* binary,
     }
     if (wordCount == 0)
     {
-        return rad::Failure(
-            SpvError{SPV_ERROR_INVALID_BINARY, "SPIR-V binary is empty"});
+        return rad::Failure(SpvError{SPV_ERROR_INVALID_BINARY, "SPIR-V binary is empty"});
     }
     if (binary == nullptr)
     {
-        return rad::Failure(
-            SpvError{SPV_ERROR_INVALID_POINTER, "SPIR-V binary pointer is null"});
+        return rad::Failure(SpvError{SPV_ERROR_INVALID_POINTER, "SPIR-V binary pointer is null"});
     }
 
     spv_diagnostic diagnostic = nullptr;
-    const spv_result_t result =
-        spvValidateBinary(m_spvContext, binary, wordCount, &diagnostic);
+    const spv_result_t result = spvValidateBinary(m_spvContext, binary, wordCount, &diagnostic);
     DiagnosticPtr ownedDiagnostic(diagnostic, &spvDiagnosticDestroy);
     if (result != SPV_SUCCESS)
     {
-        return rad::Failure(
-            MakeError(result, ownedDiagnostic, "SPIR-V validation failed"));
+        return rad::Failure(MakeError(result, ownedDiagnostic, "SPIR-V validation failed"));
     }
 
     return rad::Success();
@@ -100,26 +96,22 @@ rad::Result<std::string, SpvError> SpvContext::Disassemble(
     }
     if (wordCount == 0)
     {
-        return rad::Failure(
-            SpvError{SPV_ERROR_INVALID_BINARY, "SPIR-V binary is empty"});
+        return rad::Failure(SpvError{SPV_ERROR_INVALID_BINARY, "SPIR-V binary is empty"});
     }
     if (binary == nullptr)
     {
-        return rad::Failure(
-            SpvError{SPV_ERROR_INVALID_POINTER, "SPIR-V binary pointer is null"});
+        return rad::Failure(SpvError{SPV_ERROR_INVALID_POINTER, "SPIR-V binary pointer is null"});
     }
 
     spv_text text = nullptr;
     spv_diagnostic diagnostic = nullptr;
-    const spv_result_t result =
-        spvBinaryToText(m_spvContext, binary, wordCount, static_cast<uint32_t>(options), &text,
-                        &diagnostic);
+    const spv_result_t result = spvBinaryToText(
+        m_spvContext, binary, wordCount, static_cast<uint32_t>(options), &text, &diagnostic);
     TextPtr ownedText(text, &spvTextDestroy);
     DiagnosticPtr ownedDiagnostic(diagnostic, &spvDiagnosticDestroy);
     if (result != SPV_SUCCESS)
     {
-        return rad::Failure(
-            MakeError(result, ownedDiagnostic, "SPIR-V disassembly failed"));
+        return rad::Failure(MakeError(result, ownedDiagnostic, "SPIR-V disassembly failed"));
     }
     if (!ownedText)
     {
@@ -148,14 +140,12 @@ rad::Result<std::vector<uint32_t>, SpvError> SpvContext::Assemble(
     spv_diagnostic diagnostic = nullptr;
     const char* text = assembly.empty() ? "" : assembly.data();
     const spv_result_t result = spvTextToBinaryWithOptions(
-        m_spvContext, text, assembly.size(), static_cast<uint32_t>(options), &binary,
-        &diagnostic);
+        m_spvContext, text, assembly.size(), static_cast<uint32_t>(options), &binary, &diagnostic);
     BinaryPtr ownedBinary(binary, &spvBinaryDestroy);
     DiagnosticPtr ownedDiagnostic(diagnostic, &spvDiagnosticDestroy);
     if (result != SPV_SUCCESS)
     {
-        return rad::Failure(
-            MakeError(result, ownedDiagnostic, "SPIR-V assembly failed"));
+        return rad::Failure(MakeError(result, ownedDiagnostic, "SPIR-V assembly failed"));
     }
     if (!ownedBinary)
     {
@@ -163,8 +153,7 @@ rad::Result<std::vector<uint32_t>, SpvError> SpvContext::Assemble(
             SpvError{SPV_ERROR_INTERNAL, "SPIRV-Tools returned no assembled binary"});
     }
 
-    return std::vector<uint32_t>(ownedBinary->code,
-                                 ownedBinary->code + ownedBinary->wordCount);
+    return std::vector<uint32_t>(ownedBinary->code, ownedBinary->code + ownedBinary->wordCount);
 }
 
 rad::Result<std::string, SpvError> SpvContext::ValidateAndDisassemble(

@@ -50,18 +50,16 @@ class VulkanDevice : public rad::RefCounted<VulkanDevice>
 public:
     // presentSurface may be null. When set, the graphics queue family prefers a
     // family that can also present to that surface (vkcube-style combined queue).
-    VulkanDevice(rad::Ref<VulkanInstance> instance, vk::PhysicalDevice physicalDevice,
-                 vk::SurfaceKHR presentSurface = {});
+    VulkanDevice(
+        rad::Ref<VulkanInstance> instance, vk::PhysicalDevice physicalDevice,
+        vk::SurfaceKHR presentSurface = {});
     ~VulkanDevice();
 
     VulkanDevice(const VulkanDevice&) = delete;
     VulkanDevice& operator=(const VulkanDevice&) = delete;
 
     [[nodiscard]] VulkanInstance* GetInstance() const noexcept { return m_instance.get(); }
-    [[nodiscard]] vk::PhysicalDevice GetPhysicalDevice() const noexcept
-    {
-        return m_physicalDevice;
-    }
+    [[nodiscard]] vk::PhysicalDevice GetPhysicalDevice() const noexcept { return m_physicalDevice; }
     [[nodiscard]] const vk::Device& GetHandle() const noexcept { return m_handle; }
     [[nodiscard]] const vk::detail::DispatchLoaderDynamic& GetDispatcher() const noexcept
     {
@@ -98,12 +96,9 @@ public:
     }
 
     [[nodiscard]] vk::SurfaceCapabilitiesKHR GetCapabilities(vk::SurfaceKHR surface) const;
-    [[nodiscard]] std::vector<vk::SurfaceFormatKHR> GetSurfaceFormats(
-        vk::SurfaceKHR surface) const;
-    [[nodiscard]] std::vector<vk::PresentModeKHR> GetPresentModes(
-        vk::SurfaceKHR surface) const;
-    [[nodiscard]] bool GetSurfaceSupport(vk::SurfaceKHR surface,
-                                         uint32_t queueFamilyIndex) const;
+    [[nodiscard]] std::vector<vk::SurfaceFormatKHR> GetSurfaceFormats(vk::SurfaceKHR surface) const;
+    [[nodiscard]] std::vector<vk::PresentModeKHR> GetPresentModes(vk::SurfaceKHR surface) const;
+    [[nodiscard]] bool GetSurfaceSupport(vk::SurfaceKHR surface, uint32_t queueFamilyIndex) const;
 
     [[nodiscard]] uint32_t GetQueueFamilyIndex(VulkanQueueFamily queueFamily) const
     {
@@ -112,8 +107,7 @@ public:
 
     [[nodiscard]] bool HasQueueFamily(VulkanQueueFamily queueFamily) const
     {
-        const std::size_t slot =
-            static_cast<std::size_t>(rad::UnderlyingCast(queueFamily));
+        const std::size_t slot = static_cast<std::size_t>(rad::UnderlyingCast(queueFamily));
         return slot < m_queueFamilyIndices.size() &&
                m_queueFamilyIndices[slot] != VK_QUEUE_FAMILY_IGNORED;
     }
@@ -147,8 +141,7 @@ public:
         vk::ArrayProxy<const vk::CopyDescriptorSet> copies = {});
 
     [[nodiscard]] rad::Ref<VulkanSwapchain> CreateSwapchain(
-        rad::Ref<VulkanSurface> surface,
-        const vk::SwapchainCreateInfoKHR& createInfo);
+        rad::Ref<VulkanSurface> surface, const vk::SwapchainCreateInfoKHR& createInfo);
 
     [[nodiscard]] rad::Ref<VulkanBuffer> CreateBuffer(
         const vk::BufferCreateInfo& createInfo,
@@ -171,38 +164,31 @@ public:
         vk::DeviceSize size, vk::BufferUsageFlags additionalUsage = {});
 
     [[nodiscard]] rad::Ref<VulkanImage> CreateImage(
-        const vk::ImageCreateInfo& createInfo,
-        const VmaAllocationCreateInfo& allocationCreateInfo);
+        const vk::ImageCreateInfo& createInfo, const VmaAllocationCreateInfo& allocationCreateInfo);
     [[nodiscard]] rad::Ref<VulkanImage> CreateImage2D(
-        uint32_t width, uint32_t height, vk::Format format,
-        vk::ImageUsageFlags usage,
+        uint32_t width, uint32_t height, vk::Format format, vk::ImageUsageFlags usage,
         VmaMemoryUsage memoryUsage = VMA_MEMORY_USAGE_AUTO,
         VmaAllocationCreateFlags allocationFlags = 0, uint32_t mipLevels = 1,
-        uint32_t arrayLayers = 1,
-        vk::SampleCountFlagBits samples = vk::SampleCountFlagBits::e1,
+        uint32_t arrayLayers = 1, vk::SampleCountFlagBits samples = vk::SampleCountFlagBits::e1,
         vk::ImageTiling tiling = vk::ImageTiling::eOptimal);
 
-    [[nodiscard]] rad::Ref<VulkanSampler> CreateSampler(
-        const vk::SamplerCreateInfo& createInfo);
+    [[nodiscard]] rad::Ref<VulkanSampler> CreateSampler(const vk::SamplerCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanSampler> CreateSampler(
         vk::Filter filter = vk::Filter::eLinear,
         vk::SamplerAddressMode addressMode = vk::SamplerAddressMode::eRepeat,
         vk::SamplerMipmapMode mipmapMode = vk::SamplerMipmapMode::eLinear,
         float maxLod = VK_LOD_CLAMP_NONE);
 
-    [[nodiscard]] rad::Ref<VulkanFence> CreateFence(
-        const vk::FenceCreateInfo& createInfo);
+    [[nodiscard]] rad::Ref<VulkanFence> CreateFence(const vk::FenceCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanFence> CreateFence(bool signaled = false);
     [[nodiscard]] rad::Ref<VulkanSemaphore> CreateSemaphore(
         const vk::SemaphoreCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanSemaphore> CreateSemaphore();
-    [[nodiscard]] rad::Ref<VulkanEvent> CreateEvent(
-        const vk::EventCreateInfo& createInfo);
+    [[nodiscard]] rad::Ref<VulkanEvent> CreateEvent(const vk::EventCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanEvent> CreateEvent();
 
     [[nodiscard]] rad::Ref<VulkanCommandPool> CreateCommandPool(
-        VulkanQueueFamily queueFamily,
-        vk::CommandPoolCreateFlags flags = {});
+        VulkanQueueFamily queueFamily, vk::CommandPoolCreateFlags flags = {});
     [[nodiscard]] rad::Ref<VulkanUploader> CreateUploader();
     [[nodiscard]] rad::Ref<VulkanQueryPool> CreateQueryPool(
         const vk::QueryPoolCreateInfo& createInfo);
@@ -221,14 +207,12 @@ public:
     [[nodiscard]] rad::Ref<VulkanFramebuffer> CreateFramebuffer(
         const VulkanFramebufferCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanFramebuffer> CreateFramebuffer(
-        rad::Ref<VulkanRenderPass> renderPass,
-        std::vector<rad::Ref<VulkanImageView>> attachments, uint32_t width,
-        uint32_t height, uint32_t layers = 1);
+        rad::Ref<VulkanRenderPass> renderPass, std::vector<rad::Ref<VulkanImageView>> attachments,
+        uint32_t width, uint32_t height, uint32_t layers = 1);
 
     [[nodiscard]] rad::Ref<VulkanShaderModule> CreateShaderModule(
         const vk::ShaderModuleCreateInfo& createInfo);
-    [[nodiscard]] rad::Ref<VulkanShaderModule> CreateShaderModule(
-        std::span<const uint32_t> spirv);
+    [[nodiscard]] rad::Ref<VulkanShaderModule> CreateShaderModule(std::span<const uint32_t> spirv);
     [[nodiscard]] rad::Ref<VulkanPipelineLayout> CreatePipelineLayout(
         const vk::PipelineLayoutCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanPipelineLayout> CreatePipelineLayout(
@@ -244,8 +228,7 @@ public:
     [[nodiscard]] rad::Ref<VulkanComputePipeline> CreateComputePipeline(
         const VulkanComputePipelineCreateInfo& createInfo);
     [[nodiscard]] rad::Ref<VulkanComputePipeline> CreateComputePipeline(
-        rad::Ref<VulkanShaderModule> shaderModule,
-        rad::Ref<VulkanPipelineLayout> layout,
+        rad::Ref<VulkanShaderModule> shaderModule, rad::Ref<VulkanPipelineLayout> layout,
         std::string_view entryPoint = "main");
 
     [[nodiscard]] rad::Ref<VulkanDescriptorSetLayout> CreateDescriptorSetLayout(
@@ -269,8 +252,7 @@ private:
     vk::Device m_handle = nullptr;
     vk::detail::DispatchLoaderDynamic m_dispatcher;
     std::array<uint32_t, rad::UnderlyingCast(VulkanQueueFamily::Count)> m_queueFamilyIndices;
-    std::array<std::unique_ptr<VulkanQueue>,
-               rad::UnderlyingCast(VulkanQueueFamily::Count)>
+    std::array<std::unique_ptr<VulkanQueue>, rad::UnderlyingCast(VulkanQueueFamily::Count)>
         m_queues;
     VmaAllocator m_allocator = nullptr;
     StringSet m_enabledExtensions;

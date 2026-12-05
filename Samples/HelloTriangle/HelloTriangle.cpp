@@ -71,11 +71,10 @@ constexpr float TriangleCircumradius = 0.75f;
     return matrix * projection;
 }
 
-[[nodiscard]] rad::Matrix4f Rotate(const rad::Matrix4f& matrix, float angleRadians,
-                                   const rad::Vector3f& axis)
+[[nodiscard]] rad::Matrix4f Rotate(
+    const rad::Matrix4f& matrix, float angleRadians, const rad::Vector3f& axis)
 {
-    return matrix * Eigen::Isometry3f(Eigen::AngleAxisf(angleRadians, axis.normalized()))
-                        .matrix();
+    return matrix * Eigen::Isometry3f(Eigen::AngleAxisf(angleRadians, axis.normalized())).matrix();
 }
 
 void DrawTriangleCircumcircle()
@@ -87,16 +86,15 @@ void DrawTriangleCircumcircle()
         return;
     }
 
-    const float radius =
-        TriangleCircumradius * 0.5f * ((size.x < size.y) ? size.x : size.y);
+    const float radius = TriangleCircumradius * 0.5f * ((size.x < size.y) ? size.x : size.y);
     // num_segments == 0 uses a 48-sample LUT. Tessellate from radius (already min viewport side).
     int numSegments = static_cast<int>(radius);
     if (numSegments < 48)
     {
         numSegments = 48;
     }
-    ImGui::GetBackgroundDrawList()->AddCircle(viewport->GetCenter(), radius, IM_COL32_WHITE,
-                                               numSegments, 2.0f);
+    ImGui::GetBackgroundDrawList()->AddCircle(
+        viewport->GetCenter(), radius, IM_COL32_WHITE, numSegments, 2.0f);
 }
 
 constexpr const char* TriangleVertexShader = R"glsl(
@@ -139,8 +137,8 @@ protected:
     bool OnInitialize() override
     {
         m_window = rad::Ref<MainWindow>{new MainWindow};
-        if (!m_window->Create("HelloTriangle", 1600, 900,
-                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY))
+        if (!m_window->Create(
+                "HelloTriangle", 1600, 900, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY))
         {
             throw std::runtime_error("Failed to create the application window");
         }
@@ -174,8 +172,9 @@ protected:
         {
             const vk::PhysicalDeviceProperties properties =
                 physicalDevices[i].getProperties(instance->GetDispatcher());
-            SD_LOG(info, "Device #{}: {} (0x{:04X})", i, properties.deviceName.data(),
-                   properties.deviceID);
+            SD_LOG(
+                info, "Device #{}: {} (0x{:04X})", i, properties.deviceName.data(),
+                properties.deviceID);
         }
 
         vk::PhysicalDevice selectedDevice;
@@ -189,13 +188,11 @@ protected:
         }
         if (!selectedDevice)
         {
-            throw std::runtime_error(
-                "No Vulkan physical device can present to the window surface");
+            throw std::runtime_error("No Vulkan physical device can present to the window surface");
         }
 
-        rad::Ref<sd::VulkanDevice> device{
-            new sd::VulkanDevice(instance, selectedDevice,
-                                 m_window->GetVulkanSurface()->GetHandle())};
+        rad::Ref<sd::VulkanDevice> device{new sd::VulkanDevice(
+            instance, selectedDevice, m_window->GetVulkanSurface()->GetHandle())};
         if (!m_window->SetDevice(std::move(device)))
         {
             throw std::runtime_error("Failed to bind the Vulkan device to the window");
@@ -205,8 +202,8 @@ protected:
         const vk::Result swapchainResult = m_window->CreateSwapchain();
         if (swapchainResult != vk::Result::eSuccess)
         {
-            throw std::runtime_error("Failed to create Vulkan swapchain: " +
-                                     vk::to_string(swapchainResult));
+            throw std::runtime_error(
+                "Failed to create Vulkan swapchain: " + vk::to_string(swapchainResult));
         }
 
         CreateRenderingResources();
@@ -240,7 +237,8 @@ protected:
         }
 
         if (io.WantCaptureMouse &&
-            ((event.type == SDL_EVENT_MOUSE_MOTION) || (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) ||
+            ((event.type == SDL_EVENT_MOUSE_MOTION) ||
+             (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) ||
              (event.type == SDL_EVENT_MOUSE_BUTTON_UP) || (event.type == SDL_EVENT_MOUSE_WHEEL)))
         {
             return true;
@@ -293,8 +291,7 @@ protected:
         sd::VulkanCommandBuffer* commandBuffer = m_commandBuffers[frameSlotIndex].get();
         const vk::Extent2D extent = m_window->GetSwapchain()->GetImageExtent();
         UpdateUniformBuffer(frameSlotIndex, extent);
-        const vk::ImageSubresourceRange colorRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0,
-                                                   1};
+        const vk::ImageSubresourceRange colorRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
 
         m_gui.NewFrame();
         DrawTriangleCircumcircle();
@@ -327,15 +324,16 @@ protected:
         const vk::Rect2D renderArea{{0, 0}, extent};
         commandBuffer->BeginRendering({colorAttachment}, nullptr, nullptr, &renderArea);
 
-        const vk::Viewport viewport{0.0f, 0.0f, static_cast<float>(extent.width),
-                                    static_cast<float>(extent.height), 0.0f, 1.0f};
+        const vk::Viewport viewport{
+            0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height),
+            0.0f, 1.0f};
         const vk::Buffer vertexBuffer = m_vertexBuffer->GetHandle();
         constexpr vk::DeviceSize vertexBufferOffset = 0;
         const vk::DescriptorSet descriptorSet = m_descriptorSets[frameSlotIndex]->GetHandle();
 
         commandBuffer->BindPipeline(vk::PipelineBindPoint::eGraphics, m_pipeline->GetHandle());
-        commandBuffer->BindDescriptorSets(vk::PipelineBindPoint::eGraphics,
-                                          m_pipelineLayout->GetHandle(), 0, descriptorSet);
+        commandBuffer->BindDescriptorSets(
+            vk::PipelineBindPoint::eGraphics, m_pipelineLayout->GetHandle(), 0, descriptorSet);
         commandBuffer->BindVertexBuffers(0, vertexBuffer, vertexBufferOffset);
         commandBuffer->BindIndexBuffer(m_indexBuffer->GetHandle(), 0, vk::IndexType::eUint32);
         commandBuffer->SetViewportWithCount(viewport);
@@ -353,12 +351,12 @@ protected:
 
         commandBuffer->End();
 
-        const vk::PipelineStageFlags waitStage =
-            vk::PipelineStageFlagBits::eColorAttachmentOutput;
+        const vk::PipelineStageFlags waitStage = vk::PipelineStageFlagBits::eColorAttachmentOutput;
         m_window->GetDevice()
             ->GetQueue(sd::VulkanQueueFamily::Graphics)
-            ->Submit(commandBuffer, m_window->GetSwapchainImageAcquiredSemaphore(), waitStage,
-                     m_window->GetRenderCompleteSemaphore(), m_window->GetFrameFence());
+            ->Submit(
+                commandBuffer, m_window->GetSwapchainImageAcquiredSemaphore(), waitStage,
+                m_window->GetRenderCompleteSemaphore(), m_window->GetFrameFence());
 
         if (!m_window->Present())
         {
@@ -422,31 +420,30 @@ private:
             vk::ShaderStageFlagBits::eVertex, "HelloTriangle.vert", TriangleVertexShader);
         if (!vertexSpirv.has_value())
         {
-            throw std::runtime_error("Vertex shader compilation failed: " +
-                                     vertexSpirv.assume_error().message);
+            throw std::runtime_error(
+                "Vertex shader compilation failed: " + vertexSpirv.assume_error().message);
         }
-        auto fragmentSpirv = compiler.CompileToSpv(vk::ShaderStageFlagBits::eFragment,
-                                                   "HelloTriangle.frag",
-                                                   TriangleFragmentShader);
+        auto fragmentSpirv = compiler.CompileToSpv(
+            vk::ShaderStageFlagBits::eFragment, "HelloTriangle.frag", TriangleFragmentShader);
         if (!fragmentSpirv.has_value())
         {
-            throw std::runtime_error("Fragment shader compilation failed: " +
-                                     fragmentSpirv.assume_error().message);
+            throw std::runtime_error(
+                "Fragment shader compilation failed: " + fragmentSpirv.assume_error().message);
         }
 
 #if !defined(NDEBUG)
         sd::SpvContext spvContext;
-        const auto inspectSpirv = [&spvContext](std::string_view name,
-                                                const std::vector<uint32_t>& spirv)
+        const auto inspectSpirv =
+            [&spvContext](std::string_view name, const std::vector<uint32_t>& spirv)
         {
             constexpr sd::SpvDisassembleOptions options =
                 sd::SpvDisassembleOptions::Indent | sd::SpvDisassembleOptions::FriendlyNames;
             auto disassembly = spvContext.ValidateAndDisassemble(spirv, options);
             if (!disassembly.has_value())
             {
-                throw std::runtime_error(std::string{name} +
-                                         " SPIR-V validation/disassembly failed: " +
-                                         disassembly.assume_error().message);
+                throw std::runtime_error(
+                    std::string{name} +
+                    " SPIR-V validation/disassembly failed: " + disassembly.assume_error().message);
             }
             SD_LOG(debug, "{} SPIR-V:\n{}", name, disassembly.assume_value());
         };
@@ -476,9 +473,8 @@ private:
         uploader->SubmitAndWait();
         m_indexCount = static_cast<uint32_t>(indices.size());
 
-        const vk::DescriptorSetLayoutBinding uniformBinding =
-            sd::MakeDescriptorSetLayoutBinding(0, vk::DescriptorType::eUniformBuffer,
-                                               vk::ShaderStageFlagBits::eVertex);
+        const vk::DescriptorSetLayoutBinding uniformBinding = sd::MakeDescriptorSetLayoutBinding(
+            0, vk::DescriptorType::eUniformBuffer, vk::ShaderStageFlagBits::eVertex);
         m_descriptorSetLayout = device->CreateDescriptorSetLayout(uniformBinding);
 
         m_pipelineLayout = device->CreatePipelineLayout(m_descriptorSetLayout->GetHandle());
@@ -493,8 +489,8 @@ private:
 
         const vk::DeviceSize uniformAlignment =
             device->GetProperties().limits.minUniformBufferOffsetAlignment;
-        m_uniformBufferStride = (sizeof(TriangleUniform) + uniformAlignment - 1) /
-                                uniformAlignment * uniformAlignment;
+        m_uniformBufferStride =
+            (sizeof(TriangleUniform) + uniformAlignment - 1) / uniformAlignment * uniformAlignment;
         m_uniformBuffer = device->CreateUniformBuffer(m_uniformBufferStride * frameCount);
         m_uniformBufferMapping = static_cast<std::byte*>(m_uniformBuffer->GetMappedData());
         if (m_uniformBufferMapping == nullptr)
@@ -518,8 +514,7 @@ private:
         sd::VulkanGraphicsPipelineCreateInfo pipelineInfo;
 
         pipelineInfo.m_stages.emplace_back(vk::ShaderStageFlagBits::eVertex, m_vertexShader);
-        pipelineInfo.m_stages.emplace_back(vk::ShaderStageFlagBits::eFragment,
-                                           m_fragmentShader);
+        pipelineInfo.m_stages.emplace_back(vk::ShaderStageFlagBits::eFragment, m_fragmentShader);
 
         pipelineInfo.m_vertexInputState.bindings = {
             {0, static_cast<uint32_t>(sizeof(TriangleVertex)), vk::VertexInputRate::eVertex},
@@ -531,8 +526,7 @@ private:
              static_cast<uint32_t>(offsetof(TriangleVertex, color))},
         };
 
-        pipelineInfo.m_colorBlendState.attachments = {
-            sd::MakeOpaqueColorBlendAttachmentState()};
+        pipelineInfo.m_colorBlendState.attachments = {sd::MakeOpaqueColorBlendAttachmentState()};
 
         pipelineInfo.m_layout = m_pipelineLayout;
         m_pipelineColorFormat = m_window->GetSwapchain()->GetImageFormat();
@@ -543,16 +537,13 @@ private:
     void UpdateUniformBuffer(uint32_t frameIndex, vk::Extent2D extent)
     {
         const float elapsedSeconds =
-            std::chrono::duration<float>(std::chrono::steady_clock::now() - m_startTime)
-                .count();
-        const float aspect =
-            static_cast<float>(extent.width) / static_cast<float>(extent.height);
-        const TriangleUniform uniform{
-            Rotate(Project(rad::Matrix4f::Identity(), aspect), elapsedSeconds,
-                   -rad::Vector3f::UnitZ())};
+            std::chrono::duration<float>(std::chrono::steady_clock::now() - m_startTime).count();
+        const float aspect = static_cast<float>(extent.width) / static_cast<float>(extent.height);
+        const TriangleUniform uniform{Rotate(
+            Project(rad::Matrix4f::Identity(), aspect), elapsedSeconds, -rad::Vector3f::UnitZ())};
 
-        std::memcpy(m_uniformBufferMapping + m_uniformBufferStride * frameIndex, &uniform,
-                    sizeof(uniform));
+        std::memcpy(
+            m_uniformBufferMapping + m_uniformBufferStride * frameIndex, &uniform, sizeof(uniform));
     }
 
     void CreateCommandBuffers()

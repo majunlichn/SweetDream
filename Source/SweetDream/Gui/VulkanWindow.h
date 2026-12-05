@@ -57,8 +57,8 @@ public:
     VulkanWindow& operator=(const VulkanWindow&) = delete;
 
     // SDL_WINDOW_VULKAN is always enabled.
-    [[nodiscard]] bool Create(const char* title, int width, int height,
-                              SDL_WindowFlags flags = 0) override;
+    [[nodiscard]] bool Create(
+        const char* title, int width, int height, SDL_WindowFlags flags = 0) override;
     // Releases the swapchain, surface, and device/instance refs before the native window.
     void Destroy() override;
 
@@ -80,18 +80,12 @@ public:
     [[nodiscard]] vk::Result CreateSwapchain();
     [[nodiscard]] vk::Result CreateSwapchain(const SwapchainConfig& config);
     void DestroySwapchain();
-    [[nodiscard]] VulkanSwapchain* GetSwapchain() const noexcept
-    {
-        return m_swapchain.get();
-    }
+    [[nodiscard]] VulkanSwapchain* GetSwapchain() const noexcept { return m_swapchain.get(); }
     [[nodiscard]] const SwapchainConfig& GetSwapchainConfig() const noexcept
     {
         return m_swapchainConfig;
     }
-    void SetSwapchainConfig(const SwapchainConfig& config) noexcept
-    {
-        m_swapchainConfig = config;
-    }
+    void SetSwapchainConfig(const SwapchainConfig& config) noexcept { m_swapchainConfig = config; }
     [[nodiscard]] bool IsSwapchainReady() const noexcept
     {
         return (m_swapchain != nullptr) && !m_swapchainOutOfDate;
@@ -128,8 +122,7 @@ private:
     };
 
     [[nodiscard]] bool HandleSurfaceLost();
-    [[nodiscard]] bool HasDeviceSurfaceSupport(VulkanDevice* device,
-                                               VulkanSurface* surface) const;
+    [[nodiscard]] bool HasDeviceSurfaceSupport(VulkanDevice* device, VulkanSurface* surface) const;
     [[nodiscard]] vk::Result CreateFrameResources();
     [[nodiscard]] vk::Result CreateRenderCompleteSemaphores();
     void DestroyFrameResources();

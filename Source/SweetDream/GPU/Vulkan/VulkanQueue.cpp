@@ -11,8 +11,8 @@
 namespace sd
 {
 
-VulkanQueue::VulkanQueue(VulkanDevice* device, vk::Queue handle, uint32_t familyIndex,
-                         uint32_t queueIndex) :
+VulkanQueue::VulkanQueue(
+    VulkanDevice* device, vk::Queue handle, uint32_t familyIndex, uint32_t queueIndex) :
     m_device(device),
     m_handle(handle),
     m_familyIndex(familyIndex),
@@ -47,8 +47,7 @@ void VulkanQueue::Submit(VulkanCommandBuffer* commandBuffer, VulkanFence* fence)
     }
     if (fence != nullptr && fence->GetDevice() != m_device)
     {
-        throw std::invalid_argument(
-            "VulkanQueue::Submit requires a fence from the same device");
+        throw std::invalid_argument("VulkanQueue::Submit requires a fence from the same device");
     }
 
     const vk::CommandBuffer commandBufferHandle = commandBuffer->GetHandle();
@@ -58,10 +57,9 @@ void VulkanQueue::Submit(VulkanCommandBuffer* commandBuffer, VulkanFence* fence)
     Submit(submitInfo, fence != nullptr ? fence->GetHandle() : vk::Fence{});
 }
 
-void VulkanQueue::Submit(VulkanCommandBuffer* commandBuffer,
-                         VulkanSemaphore* waitSemaphore,
-                         vk::PipelineStageFlags waitStage,
-                         VulkanSemaphore* signalSemaphore, VulkanFence* fence)
+void VulkanQueue::Submit(
+    VulkanCommandBuffer* commandBuffer, VulkanSemaphore* waitSemaphore,
+    vk::PipelineStageFlags waitStage, VulkanSemaphore* signalSemaphore, VulkanFence* fence)
 {
     if (commandBuffer == nullptr || commandBuffer->GetDevice() != m_device)
     {
@@ -80,8 +78,7 @@ void VulkanQueue::Submit(VulkanCommandBuffer* commandBuffer,
     }
     if (fence != nullptr && fence->GetDevice() != m_device)
     {
-        throw std::invalid_argument(
-            "VulkanQueue::Submit requires a fence from the same device");
+        throw std::invalid_argument("VulkanQueue::Submit requires a fence from the same device");
     }
 
     const vk::Semaphore waitSemaphoreHandle = waitSemaphore->GetHandle();
@@ -99,14 +96,12 @@ void VulkanQueue::Submit(VulkanCommandBuffer* commandBuffer,
     Submit(submitInfo, fence != nullptr ? fence->GetHandle() : vk::Fence{});
 }
 
-void VulkanQueue::Submit2(vk::ArrayProxy<const vk::SubmitInfo2> submits,
-                          vk::Fence fence)
+void VulkanQueue::Submit2(vk::ArrayProxy<const vk::SubmitInfo2> submits, vk::Fence fence)
 {
     m_handle.submit2(submits, fence, GetDispatcher());
 }
 
-void VulkanQueue::BindSparse(vk::ArrayProxy<const vk::BindSparseInfo> bindInfos,
-                             vk::Fence fence)
+void VulkanQueue::BindSparse(vk::ArrayProxy<const vk::BindSparseInfo> bindInfos, vk::Fence fence)
 {
     m_handle.bindSparse(bindInfos, fence, GetDispatcher());
 }
@@ -114,13 +109,12 @@ void VulkanQueue::BindSparse(vk::ArrayProxy<const vk::BindSparseInfo> bindInfos,
 vk::Result VulkanQueue::Present(const vk::PresentInfoKHR& presentInfo)
 {
     const VkResult result = GetDispatcher().vkQueuePresentKHR(
-        static_cast<VkQueue>(m_handle),
-        reinterpret_cast<const VkPresentInfoKHR*>(&presentInfo));
+        static_cast<VkQueue>(m_handle), reinterpret_cast<const VkPresentInfoKHR*>(&presentInfo));
     return static_cast<vk::Result>(result);
 }
 
-vk::Result VulkanQueue::Present(VulkanSwapchain* swapchain, uint32_t imageIndex,
-                                VulkanSemaphore* waitSemaphore)
+vk::Result VulkanQueue::Present(
+    VulkanSwapchain* swapchain, uint32_t imageIndex, VulkanSemaphore* waitSemaphore)
 {
     if (swapchain == nullptr || swapchain->GetDevice() != m_device)
     {
@@ -142,8 +136,7 @@ vk::Result VulkanQueue::Present(VulkanSwapchain* swapchain, uint32_t imageIndex,
     const vk::SwapchainKHR swapchainHandle = swapchain->GetHandle();
     vk::PresentInfoKHR presentInfo;
     presentInfo.waitSemaphoreCount = waitSemaphore != nullptr ? 1 : 0;
-    presentInfo.pWaitSemaphores =
-        waitSemaphore != nullptr ? &waitSemaphoreHandle : nullptr;
+    presentInfo.pWaitSemaphores = waitSemaphore != nullptr ? &waitSemaphoreHandle : nullptr;
     presentInfo.swapchainCount = 1;
     presentInfo.pSwapchains = &swapchainHandle;
     presentInfo.pImageIndices = &imageIndex;

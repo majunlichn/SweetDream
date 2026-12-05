@@ -66,8 +66,7 @@ VulkanFramebuffer::VulkanFramebuffer(
     vkCreateInfo.height = m_height;
     vkCreateInfo.layers = m_layers;
 
-    m_handle =
-        m_device->GetHandle().createFramebuffer(vkCreateInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createFramebuffer(vkCreateInfo, nullptr, GetDispatcher());
 }
 
 VulkanFramebuffer::~VulkanFramebuffer()

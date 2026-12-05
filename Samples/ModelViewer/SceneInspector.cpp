@@ -19,7 +19,8 @@ namespace
 using namespace sd;
 
 constexpr auto LeafFlags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-constexpr auto SceneTreeFlags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DrawLinesToNodes;
+constexpr auto SceneTreeFlags =
+    ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DrawLinesToNodes;
 constexpr auto ResourceFlags = SceneTreeFlags | LeafFlags;
 constexpr auto DetailTableFlags = ImGuiTableFlags_BordersInnerH;
 constexpr float DegreesPerRadian = 180.0f / std::numbers::pi_v<float>;
@@ -37,10 +38,13 @@ bool IsCameraOnlyNode(const SceneNode& node)
         return node.m_camera.has_value();
     }
     // The importer can put a camera in a child node to represent its local pose.
-    return std::ranges::all_of(children, [](const auto& child)
-    {
-        return child->m_camera && child->m_meshes.empty() && !child->m_light && child->GetChildren().empty();
-    });
+    return std::ranges::all_of(
+        children,
+        [](const auto& child)
+        {
+            return child->m_camera && child->m_meshes.empty() && !child->m_light &&
+                   child->GetChildren().empty();
+        });
 }
 
 const char* NameOr(const std::string& name, const char* fallback)
@@ -48,10 +52,12 @@ const char* NameOr(const std::string& name, const char* fallback)
     return name.empty() ? fallback : name.c_str();
 }
 
-void InspectOnDoubleClick(SceneResource& selection, SceneResource::Item item, const char* type, std::string_view name,
-                          std::size_t number = 0)
+void InspectOnDoubleClick(
+    SceneResource& selection, SceneResource::Item item, const char* type, std::string_view name,
+    std::size_t number = 0)
 {
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+        !ImGui::IsItemToggledOpen())
     {
         selection.m_item = item;
         selection.m_rowId = ImGui::GetItemID();
@@ -74,7 +80,8 @@ void InspectOnDoubleClick(SceneResource& selection, SceneResource::Item item, co
             selection.m_title += ')';
         }
         selection.m_title += std::holds_alternative<const MeshPrimitive*>(item)
-            ? " ###PrimitiveInfo" : " ###ResourceInfo";
+                                 ? " ###PrimitiveInfo"
+                                 : " ###ResourceInfo";
     }
     else
     {
@@ -82,14 +89,19 @@ void InspectOnDoubleClick(SceneResource& selection, SceneResource::Item item, co
     }
 }
 
-ImGuiTreeNodeFlags InspectableFlags(const void* row, ImGuiID inspectedRow, ImGuiTreeNodeFlags flags = ResourceFlags)
+ImGuiTreeNodeFlags InspectableFlags(
+    const void* row, ImGuiID inspectedRow, ImGuiTreeNodeFlags flags = ResourceFlags)
 {
-    return inspectedRow != 0 && ImGui::GetID(row) == inspectedRow ? flags | ImGuiTreeNodeFlags_Selected : flags;
+    return inspectedRow != 0 && ImGui::GetID(row) == inspectedRow
+               ? flags | ImGuiTreeNodeFlags_Selected
+               : flags;
 }
 
 const char* LightTypeName(LightType type)
 {
-    return type == LightType::Directional ? "Directional" : type == LightType::Point ? "Point" : "Spot";
+    return type == LightType::Directional ? "Directional"
+           : type == LightType::Point     ? "Point"
+                                          : "Spot";
 }
 
 bool BeginProperties(const char* id = "Properties")
@@ -98,10 +110,11 @@ bool BeginProperties(const char* id = "Properties")
     {
         return false;
     }
-    const float labelWidth = std::max(ImGui::CalcTextSize("Base color (RGBA)").x,
-                                      ImGui::CalcTextSize("Inner / outer cone").x);
-    ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed,
-                            std::min(labelWidth, ImGui::GetContentRegionAvail().x * 0.4f));
+    const float labelWidth = std::max(
+        ImGui::CalcTextSize("Base color (RGBA)").x, ImGui::CalcTextSize("Inner / outer cone").x);
+    ImGui::TableSetupColumn(
+        "Property", ImGuiTableColumnFlags_WidthFixed,
+        std::min(labelWidth, ImGui::GetContentRegionAvail().x * 0.4f));
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableHeadersRow();
     return true;
@@ -114,8 +127,8 @@ std::string_view FitTextPrefix(std::string_view text, float width)
         return text.substr(0, 0);
     }
     const char* end = text.data();
-    ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), width, 0.0f,
-                                  text.data(), text.data() + text.size(), &end);
+    ImGui::GetFont()->CalcTextSizeA(
+        ImGui::GetFontSize(), width, 0.0f, text.data(), text.data() + text.size(), &end);
     return {text.data(), end};
 }
 
@@ -129,15 +142,16 @@ void DrawTableCell(std::string_view text, std::string_view tooltip = {})
     std::string shortened;
     const auto firstLine = text.substr(0, text.find_first_of("\r\n"));
     const float width = ImGui::GetContentRegionAvail().x;
-    if (!text.empty() &&
-        (firstLine.size() != text.size() || ImGui::CalcTextSize(text.data(), text.data() + text.size()).x > width))
+    if (!text.empty() && (firstLine.size() != text.size() ||
+                          ImGui::CalcTextSize(text.data(), text.data() + text.size()).x > width))
     {
         constexpr char ellipsis[] = "...";
         shortened = FitTextPrefix(firstLine, width - ImGui::CalcTextSize(ellipsis).x);
         shortened += ellipsis;
         text = shortened;
     }
-    ImGui::TextUnformatted(text.empty() ? "" : text.data(), text.empty() ? nullptr : text.data() + text.size());
+    ImGui::TextUnformatted(
+        text.empty() ? "" : text.data(), text.empty() ? nullptr : text.data() + text.size());
     if (text != tooltip && ImGui::BeginItemTooltip())
     {
         ImGui::PushTextWrapPos(32.0f * ImGui::GetFontSize());
@@ -194,7 +208,8 @@ void DrawPrimitiveProperties(const MeshPrimitive& primitive)
 
 std::string ShortenTexturePath(std::string path, const rad::FilePath& filename, float width)
 {
-    if (path.find_first_of("\r\n") != std::string::npos || ImGui::CalcTextSize(path.c_str()).x <= width)
+    if (path.find_first_of("\r\n") != std::string::npos ||
+        ImGui::CalcTextSize(path.c_str()).x <= width)
     {
         return path;
     }
@@ -209,7 +224,9 @@ std::string ShortenTexturePath(std::string path, const rad::FilePath& filename, 
         {
             const auto prefix = FitTextPrefix(directory, width - suffixWidth);
             const auto separator = prefix.find_last_of("/\\");
-            return separator == std::string_view::npos ? suffix : std::string(prefix.substr(0, separator + 1)) + suffix;
+            return separator == std::string_view::npos
+                       ? suffix
+                       : std::string(prefix.substr(0, separator + 1)) + suffix;
         }
     }
     if (ImGui::CalcTextSize(name.c_str()).x > width)
@@ -226,7 +243,8 @@ std::string ShortenTexturePath(std::string path, const rad::FilePath& filename, 
     return name;
 }
 
-void DrawTextureRow(const char* role, const TextureBinding& binding, const rad::FilePath& modelDirectory)
+void DrawTextureRow(
+    const char* role, const TextureBinding& binding, const rad::FilePath& modelDirectory)
 {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
@@ -243,8 +261,9 @@ void DrawTextureRow(const char* role, const TextureBinding& binding, const rad::
     {
         const auto relative = image.m_path.lexically_relative(modelDirectory);
         const auto filename = image.m_path.filename();
-        const auto path = ShortenTexturePath(rad::ToUtf8(relative.empty() ? filename : relative),
-                                             filename, ImGui::GetContentRegionAvail().x);
+        const auto path = ShortenTexturePath(
+            rad::ToUtf8(relative.empty() ? filename : relative), filename,
+            ImGui::GetContentRegionAvail().x);
         DrawTableCell(path, rad::ToUtf8(image.m_path));
     }
     else
@@ -259,9 +278,12 @@ void DrawMaterialDetails(const Material& material, const rad::FilePath& modelDir
     {
         DrawProperty("Name", NameOr(material.m_name, "Unnamed"));
         const auto& color = material.m_baseColor;
-        const char* alpha = material.m_alphaMode == AlphaMode::Blend ? "Blend" :
-                            material.m_alphaMode == AlphaMode::Mask ? "Mask" : "Opaque";
-        DrawProperty("Base color (RGBA)", "{:.3g}, {:.3g}, {:.3g}, {:.3g}", color.x(), color.y(), color.z(), color.w());
+        const char* alpha = material.m_alphaMode == AlphaMode::Blend  ? "Blend"
+                            : material.m_alphaMode == AlphaMode::Mask ? "Mask"
+                                                                      : "Opaque";
+        DrawProperty(
+            "Base color (RGBA)", "{:.3g}, {:.3g}, {:.3g}, {:.3g}", color.x(), color.y(), color.z(),
+            color.w());
         DrawProperty("Metallic", "{:.3g}", material.m_metallic);
         DrawProperty("Roughness", "{:.3g}", material.m_roughness);
         DrawProperty("Alpha mode", alpha);
@@ -280,7 +302,8 @@ void DrawMaterialDetails(const Material& material, const rad::FilePath& modelDir
         if (const auto& binding = material.*slot.binding)
         {
             slotWidth = std::max(slotWidth, ImGui::CalcTextSize(slot.label).x);
-            uvWidth = std::max(uvWidth, ImGui::CalcTextSize(std::to_string(binding->m_texCoord).c_str()).x);
+            uvWidth = std::max(
+                uvWidth, ImGui::CalcTextSize(std::to_string(binding->m_texCoord).c_str()).x);
         }
     }
     if (slotWidth == 0.0f)
@@ -291,8 +314,8 @@ void DrawMaterialDetails(const Material& material, const rad::FilePath& modelDir
     const float tableWidth = ImGui::GetContentRegionAvail().x;
     if (ImGui::BeginTable("Textures", 3, DetailTableFlags))
     {
-        ImGui::TableSetupColumn("Slot", ImGuiTableColumnFlags_WidthFixed,
-                                std::min(slotWidth, tableWidth / 3.0f));
+        ImGui::TableSetupColumn(
+            "Slot", ImGuiTableColumnFlags_WidthFixed, std::min(slotWidth, tableWidth / 3.0f));
         ImGui::TableSetupColumn("UV", ImGuiTableColumnFlags_WidthFixed, uvWidth);
         ImGui::TableSetupColumn("Image", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableHeadersRow();
@@ -329,7 +352,9 @@ void DrawDetails(const Light& light)
     }
     DrawProperty("Type", LightTypeName(light.m_type));
     const bool directional = light.m_type == LightType::Directional;
-    DrawProperty("Color (RGB)", "{:.3g}, {:.3g}, {:.3g}", light.m_color.x(), light.m_color.y(), light.m_color.z());
+    DrawProperty(
+        "Color (RGB)", "{:.3g}, {:.3g}, {:.3g}", light.m_color.x(), light.m_color.y(),
+        light.m_color.z());
     DrawProperty("Intensity", "{:.3g} {}", light.m_intensity, directional ? "lx" : "cd");
     if (!directional && std::isfinite(light.m_range))
     {
@@ -337,8 +362,9 @@ void DrawDetails(const Light& light)
     }
     if (light.m_type == LightType::Spot)
     {
-        DrawProperty("Inner / outer cone", "{:.3g} / {:.3g} deg",
-                     light.m_innerConeAngle * DegreesPerRadian, light.m_outerConeAngle * DegreesPerRadian);
+        DrawProperty(
+            "Inner / outer cone", "{:.3g} / {:.3g} deg", light.m_innerConeAngle * DegreesPerRadian,
+            light.m_outerConeAngle * DegreesPerRadian);
     }
     ImGui::EndTable();
 }
@@ -379,13 +405,16 @@ SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneT
         }
         const auto children = node.GetChildren();
         const bool leaf = node.m_meshes.empty() && !node.m_light &&
-            std::ranges::all_of(children, [](const auto& child) { return IsCameraOnlyNode(*child); });
+                          std::ranges::all_of(
+                              children, [](const auto& child) { return IsCameraOnlyNode(*child); });
         if (!leaf && action == SceneTreeAction::ExpandAll)
         {
             ImGui::SetNextItemOpen(true);
         }
-        if (ImGui::TreeNodeEx(&node, SceneTreeFlags | (leaf ? LeafFlags : 0),
-                              "%s", NameOr(node.m_name, "Unnamed node")) && !leaf)
+        if (ImGui::TreeNodeEx(
+                &node, SceneTreeFlags | (leaf ? LeafFlags : 0), "%s",
+                NameOr(node.m_name, "Unnamed node")) &&
+            !leaf)
         {
             for (const auto& mesh : node.m_meshes)
             {
@@ -393,7 +422,8 @@ SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneT
                 const char* name = NameOr(mesh->m_name, "Unnamed");
                 const bool hasPrimitives = !mesh->m_primitives.empty();
                 const auto flags = hasPrimitives ? SceneTreeFlags | ImGuiTreeNodeFlags_OpenOnArrow |
-                    ImGuiTreeNodeFlags_OpenOnDoubleClick : ResourceFlags;
+                                                       ImGuiTreeNodeFlags_OpenOnDoubleClick
+                                                 : ResourceFlags;
                 if (hasPrimitives && action == SceneTreeAction::ExpandAll)
                 {
                     ImGui::SetNextItemOpen(true);
@@ -404,7 +434,9 @@ SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneT
                     for (std::size_t i = 0; i < mesh->m_primitives.size(); ++i)
                     {
                         const auto& primitive = mesh->m_primitives[i];
-                        ImGui::TreeNodeEx(&primitive, InspectableFlags(&primitive, inspectedRow), "Primitive %zu", i + 1);
+                        ImGui::TreeNodeEx(
+                            &primitive, InspectableFlags(&primitive, inspectedRow), "Primitive %zu",
+                            i + 1);
                         InspectOnDoubleClick(selection, &primitive, "Primitive", name, i + 1);
                     }
                     ImGui::TreePop();
@@ -412,10 +444,12 @@ SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneT
             }
             if (node.m_light)
             {
-                ImGui::TreeNodeEx(&*node.m_light, InspectableFlags(&*node.m_light, inspectedRow),
-                                  "Light: %s", LightTypeName(node.m_light->m_type));
-                InspectOnDoubleClick(selection, &*node.m_light, "Light",
-                                     NameOr(node.m_name, LightTypeName(node.m_light->m_type)));
+                ImGui::TreeNodeEx(
+                    &*node.m_light, InspectableFlags(&*node.m_light, inspectedRow), "Light: %s",
+                    LightTypeName(node.m_light->m_type));
+                InspectOnDoubleClick(
+                    selection, &*node.m_light, "Light",
+                    NameOr(node.m_name, LightTypeName(node.m_light->m_type)));
             }
             stack.push_back({children});
         }
@@ -423,8 +457,9 @@ SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneT
     return selection;
 }
 
-void DrawResourceInfo(SceneResource& resource, const rad::FilePath& modelDirectory, bool focus,
-                      std::optional<ImVec2> panelTopRight)
+void DrawResourceInfo(
+    SceneResource& resource, const rad::FilePath& modelDirectory, bool focus,
+    std::optional<ImVec2> panelTopRight)
 {
     if (std::holds_alternative<std::monostate>(resource.m_item))
     {
@@ -433,16 +468,20 @@ void DrawResourceInfo(SceneResource& resource, const rad::FilePath& modelDirecto
 
     const auto* viewport = ImGui::GetMainViewport();
     const bool isPrimitive = std::holds_alternative<const MeshPrimitive*>(resource.m_item);
-    ImVec2 size{std::min(isPrimitive ? 720.0f : 460.0f, viewport->WorkSize.x),
-                std::min(isPrimitive ? 480.0f : 320.0f, viewport->WorkSize.y)};
+    ImVec2 size{
+        std::min(isPrimitive ? 720.0f : 460.0f, viewport->WorkSize.x),
+        std::min(isPrimitive ? 480.0f : 320.0f, viewport->WorkSize.y)};
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float sideX = panelTopRight ? panelTopRight->x + gap : viewport->WorkPos.x;
     const float sideWidth = viewport->WorkPos.x + viewport->WorkSize.x - sideX - gap;
-    const float minSideWidth = isPrimitive ? std::min(size.x, 28.0f * ImGui::GetFontSize()) : size.x;
+    const float minSideWidth =
+        isPrimitive ? std::min(size.x, 28.0f * ImGui::GetFontSize()) : size.x;
     if (panelTopRight && sideWidth >= minSideWidth)
     {
         size.x = std::min(size.x, sideWidth);
-        const float y = std::clamp(panelTopRight->y, viewport->WorkPos.y, viewport->WorkPos.y + viewport->WorkSize.y - size.y);
+        const float y = std::clamp(
+            panelTopRight->y, viewport->WorkPos.y,
+            viewport->WorkPos.y + viewport->WorkSize.y - size.y);
         ImGui::SetNextWindowPos({sideX, y}, ImGuiCond_FirstUseEver);
     }
     else
@@ -463,18 +502,20 @@ void DrawResourceInfo(SceneResource& resource, const rad::FilePath& modelDirecto
     bool open = true;
     if (ImGui::Begin(resource.m_title.c_str(), &open, ImGuiWindowFlags_NoSavedSettings))
     {
-        std::visit([&](auto item)
-        {
-            using Item = decltype(item);
-            if constexpr (std::is_same_v<Item, const MeshPrimitive*>)
+        std::visit(
+            [&](auto item)
             {
-                DrawDetails(*item, modelDirectory);
-            }
-            else if constexpr (!std::is_same_v<Item, std::monostate>)
-            {
-                DrawDetails(*item);
-            }
-        }, resource.m_item);
+                using Item = decltype(item);
+                if constexpr (std::is_same_v<Item, const MeshPrimitive*>)
+                {
+                    DrawDetails(*item, modelDirectory);
+                }
+                else if constexpr (!std::is_same_v<Item, std::monostate>)
+                {
+                    DrawDetails(*item);
+                }
+            },
+            resource.m_item);
     }
     ImGui::End();
     if (!open)

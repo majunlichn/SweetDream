@@ -10,8 +10,7 @@ class VulkanDevice;
 class VulkanRenderPass : public rad::RefCounted<VulkanRenderPass>
 {
 public:
-    VulkanRenderPass(rad::Ref<VulkanDevice> device,
-                     const vk::RenderPassCreateInfo& createInfo);
+    VulkanRenderPass(rad::Ref<VulkanDevice> device, const vk::RenderPassCreateInfo& createInfo);
     ~VulkanRenderPass();
 
     VulkanRenderPass(const VulkanRenderPass&) = delete;

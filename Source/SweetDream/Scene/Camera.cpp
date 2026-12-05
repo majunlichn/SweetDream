@@ -11,8 +11,8 @@ namespace sd
 rad::Result<rad::Matrix4f> Camera::ComputeProjection(rad::ClipDepth depth) const
 {
     if ((depth != rad::ClipDepth::ZeroToOne && depth != rad::ClipDepth::NegativeOneToOne) ||
-        !std::isfinite(m_aspectRatio) || m_aspectRatio <= 0.0f ||
-        !std::isfinite(m_nearPlane) || !(m_farPlane > m_nearPlane))
+        !std::isfinite(m_aspectRatio) || m_aspectRatio <= 0.0f || !std::isfinite(m_nearPlane) ||
+        !(m_farPlane > m_nearPlane))
     {
         return rad::Failure(std::errc::invalid_argument);
     }
@@ -39,13 +39,14 @@ rad::Result<rad::Matrix4f> Camera::ComputeProjection(rad::ClipDepth depth) const
                 projection(0, 0) = cotangent / aspect;
                 projection(1, 1) = cotangent;
                 projection(2, 2) = -1.0;
-                projection(2, 3) = depth == rad::ClipDepth::ZeroToOne ? -nearPlane : -2.0 * nearPlane;
+                projection(2, 3) =
+                    depth == rad::ClipDepth::ZeroToOne ? -nearPlane : -2.0 * nearPlane;
                 projection(3, 2) = -1.0;
             }
             else
             {
-                projection = rad::PerspectiveRH(static_cast<double>(m_verticalFov), aspect,
-                                                nearPlane, farPlane, depth);
+                projection = rad::PerspectiveRH(
+                    static_cast<double>(m_verticalFov), aspect, nearPlane, farPlane, depth);
             }
             break;
         case CameraType::Orthographic:
@@ -57,8 +58,8 @@ rad::Result<rad::Matrix4f> Camera::ComputeProjection(rad::ClipDepth depth) const
             }
             const double halfHeight = static_cast<double>(m_orthographicHeight) / 2.0;
             const double halfWidth = halfHeight * aspect;
-            projection = rad::OrthographicRH(-halfWidth, halfWidth, -halfHeight, halfHeight,
-                                              nearPlane, farPlane, depth);
+            projection = rad::OrthographicRH(
+                -halfWidth, halfWidth, -halfHeight, halfHeight, nearPlane, farPlane, depth);
             break;
         }
         default:
@@ -70,7 +71,8 @@ rad::Result<rad::Matrix4f> Camera::ComputeProjection(rad::ClipDepth depth) const
         return rad::Failure(error.code());
     }
 
-    if (!projection.allFinite() || projection.cwiseAbs().maxCoeff() > std::numeric_limits<float>::max())
+    if (!projection.allFinite() ||
+        projection.cwiseAbs().maxCoeff() > std::numeric_limits<float>::max())
     {
         return rad::Failure(std::errc::result_out_of_range);
     }

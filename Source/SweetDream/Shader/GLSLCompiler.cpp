@@ -30,8 +30,9 @@ public:
         }
     }
 
-    shaderc_include_result* GetInclude(const char* requestedSource, shaderc_include_type type,
-                                       const char* requestingSource, size_t) noexcept override
+    shaderc_include_result* GetInclude(
+        const char* requestedSource, shaderc_include_type type, const char* requestingSource,
+        size_t) noexcept override
     {
         try
         {
@@ -62,8 +63,7 @@ public:
 
             for (const rad::FilePath& searchPath : m_searchPaths)
             {
-                if (shaderc_include_result* result =
-                        TryLoadInclude(searchPath / requestedPath))
+                if (shaderc_include_result* result = TryLoadInclude(searchPath / requestedPath))
                 {
                     return result;
                 }
@@ -97,8 +97,8 @@ private:
         std::string content;
     };
 
-    [[nodiscard]] static shaderc_include_result* MakeResult(std::string sourceName,
-                                                            std::string content)
+    [[nodiscard]] static shaderc_include_result* MakeResult(
+        std::string sourceName, std::string content)
     {
         auto* owned = new OwnedIncludeResult;
         owned->sourceName = std::move(sourceName);
@@ -126,8 +126,7 @@ private:
         catch (...)
         {
             static constexpr char message[] = "Failed to resolve shader include";
-            static shaderc_include_result result = {
-                "", 0, message, sizeof(message) - 1, nullptr};
+            static shaderc_include_result result = {"", 0, message, sizeof(message) - 1, nullptr};
             return &result;
         }
     }
@@ -275,9 +274,9 @@ rad::Result<std::string, GLSLCompileError> GLSLCompiler::Preprocess(
         return rad::Failure(GLSLCompileError{"Failed to initialize shaderc compiler"});
     }
 
-    shaderc::CompileOptions options =
-        MakeCompileOptions(m_targetVulkanVersion, m_targetSpirvVersion, m_includeDirs, macros,
-                           GLSLCompileOptLevel::Zero);
+    shaderc::CompileOptions options = MakeCompileOptions(
+        m_targetVulkanVersion, m_targetSpirvVersion, m_includeDirs, macros,
+        GLSLCompileOptLevel::Zero);
     shaderc::PreprocessedSourceCompilationResult result =
         m_compiler->PreprocessGlsl(source, *shaderKind, fileName.c_str(), options);
     if (result.GetCompilationStatus() != shaderc_compilation_status_success)
@@ -303,8 +302,8 @@ rad::Result<std::vector<uint32_t>, GLSLCompileError> GLSLCompiler::CompileToSpv(
         return rad::Failure(GLSLCompileError{"Failed to initialize shaderc compiler"});
     }
 
-    shaderc::CompileOptions options = MakeCompileOptions(
-        m_targetVulkanVersion, m_targetSpirvVersion, m_includeDirs, macros, opt);
+    shaderc::CompileOptions options =
+        MakeCompileOptions(m_targetVulkanVersion, m_targetSpirvVersion, m_includeDirs, macros, opt);
     shaderc::SpvCompilationResult result = m_compiler->CompileGlslToSpv(
         source, *shaderKind, fileName.c_str(), entryPoint.c_str(), options);
     if (result.GetCompilationStatus() != shaderc_compilation_status_success)
@@ -323,8 +322,7 @@ rad::Result<std::vector<uint32_t>, GLSLCompileError> GLSLCompiler::CompileFileTo
     const std::string utf8FilePath = rad::ToUtf8(filePath);
     if (!source)
     {
-        return rad::Failure(
-            GLSLCompileError{"Cannot read GLSL source file: " + utf8FilePath});
+        return rad::Failure(GLSLCompileError{"Cannot read GLSL source file: " + utf8FilePath});
     }
 
     return CompileToSpv(stage, utf8FilePath, source.assume_value(), entryPoint, macros, opt);

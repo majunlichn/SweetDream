@@ -61,8 +61,9 @@ using Error = SceneErrorCode;
 template <typename T>
 [[nodiscard]] bool IsValidStream(const std::vector<T>& stream, std::size_t vertexCount)
 {
-    return stream.empty() || (stream.size() == vertexCount &&
-        std::ranges::all_of(stream, [](const T& value) { return value.allFinite(); }));
+    return stream.empty() ||
+           (stream.size() == vertexCount &&
+            std::ranges::all_of(stream, [](const T& value) { return value.allFinite(); }));
 }
 
 [[nodiscard]] const char* GetTopologyError(const MeshPrimitive& primitive)
@@ -125,7 +126,8 @@ template <typename T>
         if (image.m_width == 0 || image.m_height == 0 || byteCount % 4 != 0 ||
             pixelCount % image.m_width != 0 || pixelCount / image.m_width != image.m_height)
         {
-            return Fail(Error::InvalidTexture, "RGBA8 texture byte count must match its dimensions");
+            return Fail(
+                Error::InvalidTexture, "RGBA8 texture byte count must match its dimensions");
         }
         return rad::Success();
     }
@@ -136,11 +138,10 @@ template <typename T>
 [[nodiscard]] SceneResult<void> ValidateMaterial(const Material& material, const Mesh& mesh)
 {
     if (!(material.m_baseColor.array() >= 0.0f).all() ||
-        !(material.m_baseColor.array() <= 1.0f).all() ||
-        !material.m_emissive.allFinite() || (material.m_emissive.array() < 0.0f).any() ||
-        !IsUnitInterval(material.m_metallic) || !IsUnitInterval(material.m_roughness) ||
-        !std::isfinite(material.m_normalScale) || !IsUnitInterval(material.m_occlusionStrength) ||
-        !IsUnitInterval(material.m_alphaCutoff))
+        !(material.m_baseColor.array() <= 1.0f).all() || !material.m_emissive.allFinite() ||
+        (material.m_emissive.array() < 0.0f).any() || !IsUnitInterval(material.m_metallic) ||
+        !IsUnitInterval(material.m_roughness) || !std::isfinite(material.m_normalScale) ||
+        !IsUnitInterval(material.m_occlusionStrength) || !IsUnitInterval(material.m_alphaCutoff))
     {
         return Fail(Error::InvalidMaterial, "PBR color or scalar factor is out of range");
     }
@@ -170,8 +171,9 @@ template <typename T>
         const auto uv = (*binding)->m_texCoord;
         if (uv >= mesh.m_texCoords.size() || mesh.m_texCoords[uv].empty())
         {
-            return Fail(Error::InvalidMesh, std::string(slot) + " requires missing UV set " +
-                            std::to_string(uv));
+            return Fail(
+                Error::InvalidMesh,
+                std::string(slot) + " requires missing UV set " + std::to_string(uv));
         }
     }
 
@@ -183,19 +185,19 @@ template <typename T>
     const auto count = mesh.m_positions.size();
     if (count == 0 || mesh.m_primitives.empty() || !IsValidStream(mesh.m_positions, count))
     {
-        return Fail(Error::InvalidMesh, "Mesh requires finite positions and at least one primitive");
+        return Fail(
+            Error::InvalidMesh, "Mesh requires finite positions and at least one primitive");
     }
     if (!IsValidStream(mesh.m_normals, count) || !IsValidStream(mesh.m_tangents, count) ||
         !IsValidStream(mesh.m_colors, count) ||
-        !std::ranges::all_of(mesh.m_texCoords, [count](const auto& uv)
-        {
-            return IsValidStream(uv, count);
-        }))
+        !std::ranges::all_of(
+            mesh.m_texCoords, [count](const auto& uv) { return IsValidStream(uv, count); }))
     {
         return Fail(Error::InvalidMesh, "Vertex stream size or values do not match the mesh");
     }
-    if (!std::ranges::all_of(mesh.m_tangents,
-        [](const auto& tangent) { return tangent.w() == 1.0f || tangent.w() == -1.0f; }))
+    if (!std::ranges::all_of(
+            mesh.m_tangents,
+            [](const auto& tangent) { return tangent.w() == 1.0f || tangent.w() == -1.0f; }))
     {
         return Fail(Error::InvalidMesh, "Tangent bitangent signs must be +1 or -1");
     }
@@ -206,7 +208,8 @@ template <typename T>
         {
             return Fail(Error::InvalidMesh, error);
         }
-        if (std::ranges::any_of(primitive.m_indices, [count](auto index) { return index >= count; }))
+        if (std::ranges::any_of(
+                primitive.m_indices, [count](auto index) { return index >= count; }))
         {
             return Fail(Error::InvalidMesh, "Primitive index is outside the mesh's vertex streams");
         }
@@ -214,8 +217,9 @@ template <typename T>
         {
             if (auto result = ValidateMaterial(*primitive.m_material, mesh); !result)
             {
-                return Fail(result.error().m_code, "Primitive " + std::to_string(i) + ": " +
-                                result.error().m_message);
+                return Fail(
+                    result.error().m_code,
+                    "Primitive " + std::to_string(i) + ": " + result.error().m_message);
             }
         }
     }
@@ -223,8 +227,8 @@ template <typename T>
     return rad::Success();
 }
 
-[[nodiscard]] SceneResult<void> ValidateNode(const SceneNode& node,
-                                            std::unordered_set<const Mesh*>& checkedMeshes)
+[[nodiscard]] SceneResult<void> ValidateNode(
+    const SceneNode& node, std::unordered_set<const Mesh*>& checkedMeshes)
 {
     if (!IsAffine(node.m_localTransform))
     {
@@ -235,9 +239,10 @@ template <typename T>
         const auto projection = node.m_camera->ComputeProjection(rad::ClipDepth::ZeroToOne);
         if (!projection)
         {
-            return Fail(Error::InvalidCamera, projection.error() == std::errc::result_out_of_range
-                            ? "Camera projection is not representable"
-                            : "Invalid camera type or projection parameters");
+            return Fail(
+                Error::InvalidCamera, projection.error() == std::errc::result_out_of_range
+                                          ? "Camera projection is not representable"
+                                          : "Invalid camera type or projection parameters");
         }
     }
     if (node.m_light && !IsValid(*node.m_light))
@@ -257,11 +262,11 @@ template <typename T>
             {
                 const auto& nodeName = node.m_name;
                 const auto& meshName = mesh->m_name;
-                return Fail(result.error().m_code,
-                            "Node '" + (nodeName.empty() ? "<unnamed>" : nodeName) +
-                                "', mesh " + std::to_string(i) + " '" +
-                                (meshName.empty() ? "<unnamed>" : meshName) + "': " +
-                                result.error().m_message);
+                return Fail(
+                    result.error().m_code, "Node '" + (nodeName.empty() ? "<unnamed>" : nodeName) +
+                                               "', mesh " + std::to_string(i) + " '" +
+                                               (meshName.empty() ? "<unnamed>" : meshName) +
+                                               "': " + result.error().m_message);
             }
         }
     }
@@ -378,7 +383,8 @@ SceneResult<void> Scene::AttachNode(rad::Ref<SceneNode> node, const rad::Ref<Sce
 {
     if (!node || node->m_parent || node->m_rootScene || (parent && !Contains(parent.get())))
     {
-        return Fail(Error::InvalidReference, "Node must be detached and parent must belong to this scene");
+        return Fail(
+            Error::InvalidReference, "Node must be detached and parent must belong to this scene");
     }
     if (auto result = ValidateSubtrees({&node, 1}); !result)
     {
@@ -403,8 +409,8 @@ SceneResult<void> Scene::DetachNode(rad::Ref<SceneNode> node)
     return rad::Success();
 }
 
-SceneResult<void> Scene::SetLocalTransform(const rad::Ref<SceneNode>& node,
-                                          const rad::Matrix4f& localTransform)
+SceneResult<void> Scene::SetLocalTransform(
+    const rad::Ref<SceneNode>& node, const rad::Matrix4f& localTransform)
 {
     if (!Contains(node.get()))
     {
@@ -418,8 +424,8 @@ SceneResult<void> Scene::SetLocalTransform(const rad::Ref<SceneNode>& node,
     return rad::Success();
 }
 
-SceneResult<void> Scene::ReparentNode(rad::Ref<SceneNode> node,
-                                     const rad::Ref<SceneNode>& parent, ReparentMode mode)
+SceneResult<void> Scene::ReparentNode(
+    rad::Ref<SceneNode> node, const rad::Ref<SceneNode>& parent, ReparentMode mode)
 {
     auto* newParent = parent.get();
     if (!Contains(node.get()) || (newParent && !Contains(newParent)))
@@ -458,19 +464,21 @@ SceneResult<void> Scene::ReparentNode(rad::Ref<SceneNode> node,
             const auto normal = rad::TryNormalMatrix(basis);
             if (!normal)
             {
-                return Fail(Error::InvalidTransform, "New parent's world transform cannot be inverted");
+                return Fail(
+                    Error::InvalidTransform, "New parent's world transform cannot be inverted");
             }
             // Invert only the linear part, keeping the affine row exact.
             const auto inverseLinear = normal.value().transpose();
             const rad::Matrix4d target = local.cast<double>();
             rad::Matrix4d relative = rad::Matrix4d::Identity();
             relative.topLeftCorner<3, 3>() = inverseLinear * target.topLeftCorner<3, 3>();
-            relative.topRightCorner<3, 1>() = inverseLinear *
-                (target.topRightCorner<3, 1>() - basis.topRightCorner<3, 1>());
+            relative.topRightCorner<3, 1>() =
+                inverseLinear * (target.topRightCorner<3, 1>() - basis.topRightCorner<3, 1>());
             if (!relative.allFinite() ||
                 relative.cwiseAbs().maxCoeff() > std::numeric_limits<float>::max())
             {
-                return Fail(Error::InvalidTransform, "Reparented local transform is not representable");
+                return Fail(
+                    Error::InvalidTransform, "Reparented local transform is not representable");
             }
             local = relative.cast<float>();
             // A finite local matrix can still lose the requested pose when rounded,
@@ -479,9 +487,12 @@ SceneResult<void> Scene::ReparentNode(rad::Ref<SceneNode> node,
             constexpr double tolerance = 32.0 * std::numeric_limits<float>::epsilon();
             if (!recomposed.allFinite() ||
                 ((recomposed.cast<double>() - target).cwiseAbs().array() >
-                 tolerance * target.cwiseAbs().array().max(1.0)).any())
+                 tolerance * target.cwiseAbs().array().max(1.0))
+                    .any())
             {
-                return Fail(Error::InvalidTransform, "World transform cannot be preserved at scene precision");
+                return Fail(
+                    Error::InvalidTransform,
+                    "World transform cannot be preserved at scene precision");
             }
         }
     }

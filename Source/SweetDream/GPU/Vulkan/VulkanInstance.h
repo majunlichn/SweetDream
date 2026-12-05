@@ -9,9 +9,9 @@ namespace sd
 class VulkanInstance : public rad::RefCounted<VulkanInstance>
 {
 public:
-    static rad::Ref<VulkanInstance> Create(std::string_view appName, uint32_t appVersion,
-                                           std::string_view engineName, uint32_t engineVersion,
-                                           const sd::StringSet& requiredExtensions = {});
+    static rad::Ref<VulkanInstance> Create(
+        std::string_view appName, uint32_t appVersion, std::string_view engineName,
+        uint32_t engineVersion, const sd::StringSet& requiredExtensions = {});
 
     ~VulkanInstance();
 
@@ -53,8 +53,9 @@ public:
 private:
     VulkanInstance();
 
-    bool Init(std::string_view appName, uint32_t appVersion, std::string_view engineName,
-              uint32_t engineVersion, const sd::StringSet& requiredExtensions);
+    bool Init(
+        std::string_view appName, uint32_t appVersion, std::string_view engineName,
+        uint32_t engineVersion, const sd::StringSet& requiredExtensions);
 
     vk::detail::DynamicLoader m_loader;
     vk::detail::DispatchLoaderDynamic m_dispatcher;

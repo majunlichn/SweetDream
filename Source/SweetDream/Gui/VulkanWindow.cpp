@@ -24,17 +24,19 @@ namespace sd
 namespace
 {
 
-vk::SurfaceFormatKHR PickSurfaceFormat(std::span<const vk::SurfaceFormatKHR> surfaceFormats,
-                                      bool preferSrgb)
+vk::SurfaceFormatKHR PickSurfaceFormat(
+    std::span<const vk::SurfaceFormatKHR> surfaceFormats, bool preferSrgb)
 {
     if (preferSrgb)
     {
-        for (const auto format : {vk::Format::eR8G8B8A8Srgb, vk::Format::eB8G8R8A8Srgb,
-                                  vk::Format::eA8B8G8R8SrgbPack32})
+        for (const auto format :
+             {vk::Format::eR8G8B8A8Srgb, vk::Format::eB8G8R8A8Srgb,
+              vk::Format::eA8B8G8R8SrgbPack32})
         {
             for (const auto& surfaceFormat : surfaceFormats)
             {
-                if (surfaceFormat.format == format && surfaceFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
+                if (surfaceFormat.format == format &&
+                    surfaceFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
                 {
                     return surfaceFormat;
                 }
@@ -43,12 +45,9 @@ vk::SurfaceFormatKHR PickSurfaceFormat(std::span<const vk::SurfaceFormatKHR> sur
     }
     // Prefer non-sRGB formats (matches vkcube pick_surface_format).
     constexpr vk::Format preferredFormats[] = {
-        vk::Format::eR8G8B8A8Unorm,
-        vk::Format::eB8G8R8A8Unorm,
-        vk::Format::eA2B10G10R10UnormPack32,
-        vk::Format::eA2R10G10B10UnormPack32,
-        vk::Format::eA1R5G5B5UnormPack16,
-        vk::Format::eR5G6B5UnormPack16,
+        vk::Format::eR8G8B8A8Unorm,          vk::Format::eB8G8R8A8Unorm,
+        vk::Format::eA2B10G10R10UnormPack32, vk::Format::eA2R10G10B10UnormPack32,
+        vk::Format::eA1R5G5B5UnormPack16,    vk::Format::eR5G6B5UnormPack16,
         vk::Format::eR16G16B16A16Sfloat,
     };
 
@@ -63,8 +62,8 @@ vk::SurfaceFormatKHR PickSurfaceFormat(std::span<const vk::SurfaceFormatKHR> sur
         }
     }
 
-    SD_LOG(warn,
-           "Preferred swapchain formats unavailable; falling back to the first exposed format");
+    SD_LOG(
+        warn, "Preferred swapchain formats unavailable; falling back to the first exposed format");
     return surfaceFormats.front();
 }
 
@@ -73,8 +72,8 @@ bool Contains(std::span<const vk::PresentModeKHR> presentModes, vk::PresentModeK
     return std::find(presentModes.begin(), presentModes.end(), mode) != presentModes.end();
 }
 
-vk::PresentModeKHR SelectPresentMode(std::span<const vk::PresentModeKHR> presentModes,
-                                     uint32_t imageCount, bool vsync)
+vk::PresentModeKHR SelectPresentMode(
+    std::span<const vk::PresentModeKHR> presentModes, uint32_t imageCount, bool vsync)
 {
     if (vsync)
     {
@@ -102,8 +101,8 @@ vk::PresentModeKHR SelectPresentMode(std::span<const vk::PresentModeKHR> present
     return vk::PresentModeKHR::eFifo;
 }
 
-vk::Extent2D SelectSwapchainExtent(const vk::SurfaceCapabilitiesKHR& capabilities,
-                                   vk::Extent2D windowSizeInPixels)
+vk::Extent2D SelectSwapchainExtent(
+    const vk::SurfaceCapabilitiesKHR& capabilities, vk::Extent2D windowSizeInPixels)
 {
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
     {
@@ -111,10 +110,12 @@ vk::Extent2D SelectSwapchainExtent(const vk::SurfaceCapabilitiesKHR& capabilitie
     }
 
     return vk::Extent2D{
-        std::clamp(windowSizeInPixels.width, capabilities.minImageExtent.width,
-                   capabilities.maxImageExtent.width),
-        std::clamp(windowSizeInPixels.height, capabilities.minImageExtent.height,
-                   capabilities.maxImageExtent.height)};
+        std::clamp(
+            windowSizeInPixels.width, capabilities.minImageExtent.width,
+            capabilities.maxImageExtent.width),
+        std::clamp(
+            windowSizeInPixels.height, capabilities.minImageExtent.height,
+            capabilities.maxImageExtent.height)};
 }
 
 vk::CompositeAlphaFlagBitsKHR SelectCompositeAlpha(
@@ -203,8 +204,8 @@ bool VulkanWindow::CreateVulkanSurface(rad::Ref<VulkanInstance> instance)
     m_instance = std::move(instance);
 
     VkSurfaceKHR handle = VK_NULL_HANDLE;
-    if (!SDL_Vulkan_CreateSurface(GetHandle(), static_cast<VkInstance>(m_instance->GetHandle()),
-                                 nullptr, &handle))
+    if (!SDL_Vulkan_CreateSurface(
+            GetHandle(), static_cast<VkInstance>(m_instance->GetHandle()), nullptr, &handle))
     {
         SD_LOG(err, "SDL_Vulkan_CreateSurface failed: {}", SDL_GetError());
         if (!hadInstance)
@@ -280,8 +281,8 @@ bool VulkanWindow::SetDevice(rad::Ref<VulkanDevice> device)
     }
     if (device->GetInstance() != m_instance.get())
     {
-        SD_LOG(err,
-               "VulkanWindow::SetDevice requires a device created from this window's instance");
+        SD_LOG(
+            err, "VulkanWindow::SetDevice requires a device created from this window's instance");
         return false;
     }
     if (!m_surface)
@@ -291,9 +292,9 @@ bool VulkanWindow::SetDevice(rad::Ref<VulkanDevice> device)
     }
     if (!HasDeviceSurfaceSupport(device.get(), m_surface.get()))
     {
-        SD_LOG(err,
-               "VulkanWindow::SetDevice requires a graphics queue that can present to the "
-               "window surface");
+        SD_LOG(
+            err, "VulkanWindow::SetDevice requires a graphics queue that can present to the "
+                 "window surface");
         return false;
     }
     if (m_swapchainImageAcquired)
@@ -321,8 +322,8 @@ bool VulkanWindow::HasDeviceSurfaceSupport(VulkanDevice* device, VulkanSurface* 
 
     try
     {
-        return device->GetSurfaceSupport(surface->GetHandle(),
-                                         device->GetQueueFamilyIndex(VulkanQueueFamily::Graphics));
+        return device->GetSurfaceSupport(
+            surface->GetHandle(), device->GetQueueFamilyIndex(VulkanQueueFamily::Graphics));
     }
     catch (const std::exception& exception)
     {
@@ -344,9 +345,9 @@ bool VulkanWindow::HandleSurfaceLost()
     }
     if (!IsCreated() || ((GetFlags() & SDL_WINDOW_VULKAN) == 0) || !m_instance)
     {
-        SD_LOG(err,
-               "VulkanWindow cannot recover a lost surface without a created Vulkan window "
-               "and instance");
+        SD_LOG(
+            err, "VulkanWindow cannot recover a lost surface without a created Vulkan window "
+                 "and instance");
         return false;
     }
 
@@ -375,9 +376,9 @@ vk::Result VulkanWindow::CreateSwapchain()
     }
     if (!IsCreated() || !m_device || !m_surface)
     {
-        SD_LOG(err,
-               "VulkanWindow::CreateSwapchain requires a created window, Vulkan surface, "
-               "and device");
+        SD_LOG(
+            err, "VulkanWindow::CreateSwapchain requires a created window, Vulkan surface, "
+                 "and device");
         return vk::Result::eErrorInitializationFailed;
     }
     if ((GetFlags() & SDL_WINDOW_VULKAN) == 0)
@@ -406,9 +407,9 @@ vk::Result VulkanWindow::CreateSwapchain()
     }
     if ((pixelWidth <= 0) || (pixelHeight <= 0))
     {
-        SD_LOG(warn,
-               "VulkanWindow::CreateSwapchain skipped because the window pixel extent is "
-               "zero");
+        SD_LOG(
+            warn, "VulkanWindow::CreateSwapchain skipped because the window pixel extent is "
+                  "zero");
         return vk::Result::eNotReady;
     }
 
@@ -421,9 +422,9 @@ vk::Result VulkanWindow::CreateSwapchain()
         if (!m_device->GetSurfaceSupport(
                 surface, m_device->GetQueueFamilyIndex(VulkanQueueFamily::Graphics)))
         {
-            SD_LOG(err,
-                   "VulkanWindow::CreateSwapchain requires a graphics queue that can present "
-                   "to the window surface");
+            SD_LOG(
+                err, "VulkanWindow::CreateSwapchain requires a graphics queue that can present "
+                     "to the window surface");
             return vk::Result::eErrorInitializationFailed;
         }
         capabilities = m_device->GetCapabilities(surface);
@@ -440,16 +441,14 @@ vk::Result VulkanWindow::CreateSwapchain()
         }
         else
         {
-            SD_LOG(err, "VulkanWindow::CreateSwapchain surface query failed: {}",
-                   exception.what());
+            SD_LOG(err, "VulkanWindow::CreateSwapchain surface query failed: {}", exception.what());
         }
         return static_cast<vk::Result>(exception.code().value());
     }
 
     if ((capabilities.maxImageExtent.width == 0) || (capabilities.maxImageExtent.height == 0))
     {
-        SD_LOG(warn,
-               "VulkanWindow::CreateSwapchain skipped because the surface extent is zero");
+        SD_LOG(warn, "VulkanWindow::CreateSwapchain skipped because the surface extent is zero");
         return vk::Result::eNotReady;
     }
     if (surfaceFormats.empty())
@@ -463,8 +462,8 @@ vk::Result VulkanWindow::CreateSwapchain()
         return vk::Result::eErrorInitializationFailed;
     }
 
-    const vk::Extent2D windowSizeInPixels{static_cast<uint32_t>(pixelWidth),
-                                          static_cast<uint32_t>(pixelHeight)};
+    const vk::Extent2D windowSizeInPixels{
+        static_cast<uint32_t>(pixelWidth), static_cast<uint32_t>(pixelHeight)};
     const vk::Extent2D extent = SelectSwapchainExtent(capabilities, windowSizeInPixels);
 
     uint32_t minImageCount = std::max(config.minImageCount, capabilities.minImageCount);
@@ -474,9 +473,10 @@ vk::Result VulkanWindow::CreateSwapchain()
     }
     if (minImageCount < config.minImageCount)
     {
-        SD_LOG(warn, "Swapchain minImageCount clamped from {} to {} (surface min={}, max={})",
-               config.minImageCount, minImageCount, capabilities.minImageCount,
-               capabilities.maxImageCount);
+        SD_LOG(
+            warn, "Swapchain minImageCount clamped from {} to {} (surface min={}, max={})",
+            config.minImageCount, minImageCount, capabilities.minImageCount,
+            capabilities.maxImageCount);
     }
 
     const vk::SurfaceFormatKHR surfaceFormat = PickSurfaceFormat(surfaceFormats, config.preferSrgb);
@@ -510,7 +510,8 @@ vk::Result VulkanWindow::CreateSwapchain()
     createInfo.imageExtent = extent;
     createInfo.imageArrayLayers = 1;
     createInfo.imageUsage = vk::ImageUsageFlagBits::eColorAttachment;
-    const bool readback = config.allowReadback &&
+    const bool readback =
+        config.allowReadback &&
         HasAllBits(capabilities.supportedUsageFlags, vk::ImageUsageFlagBits::eTransferSrc);
     if (readback)
     {
@@ -577,10 +578,11 @@ vk::Result VulkanWindow::CreateSwapchain()
     m_surfaceLost = false;
     m_sizeInPixels = windowSizeInPixels;
     m_swapchainOutOfDate = false;
-    SD_LOG(info, "Swapchain created: {}x{}, {} images, format={}, presentMode={}, vsync={}",
-           m_swapchain->GetImageWidth(), m_swapchain->GetImageHeight(),
-           m_swapchain->GetImageCount(), vk::to_string(m_swapchain->GetImageFormat()),
-           vk::to_string(m_swapchain->GetPresentMode()), config.vsync);
+    SD_LOG(
+        info, "Swapchain created: {}x{}, {} images, format={}, presentMode={}, vsync={}",
+        m_swapchain->GetImageWidth(), m_swapchain->GetImageHeight(), m_swapchain->GetImageCount(),
+        vk::to_string(m_swapchain->GetImageFormat()), vk::to_string(m_swapchain->GetPresentMode()),
+        config.vsync);
     return vk::Result::eSuccess;
 }
 
@@ -595,8 +597,7 @@ void VulkanWindow::WaitIdle()
 void VulkanWindow::DestroySwapchain()
 {
     // Sync objects and the swapchain may still be in flight.
-    if (m_device &&
-        (m_swapchain || !m_frameSlots.empty() || !m_renderCompleteSemaphores.empty()))
+    if (m_device && (m_swapchain || !m_frameSlots.empty() || !m_renderCompleteSemaphores.empty()))
     {
         try
         {
@@ -674,15 +675,13 @@ vk::Result VulkanWindow::CreateRenderCompleteSemaphores()
     }
     catch (const vk::SystemError& exception)
     {
-        SD_LOG(err, "VulkanWindow::CreateRenderCompleteSemaphores failed: {}",
-               exception.what());
+        SD_LOG(err, "VulkanWindow::CreateRenderCompleteSemaphores failed: {}", exception.what());
         m_renderCompleteSemaphores.clear();
         return static_cast<vk::Result>(exception.code().value());
     }
     catch (const std::exception& exception)
     {
-        SD_LOG(err, "VulkanWindow::CreateRenderCompleteSemaphores failed: {}",
-               exception.what());
+        SD_LOG(err, "VulkanWindow::CreateRenderCompleteSemaphores failed: {}", exception.what());
         m_renderCompleteSemaphores.clear();
         return vk::Result::eErrorUnknown;
     }
@@ -736,8 +735,7 @@ VulkanSemaphore* VulkanWindow::GetSwapchainImageAcquiredSemaphore() const noexce
 
 VulkanSemaphore* VulkanWindow::GetRenderCompleteSemaphore() const noexcept
 {
-    if (!m_swapchainImageAcquired ||
-        (m_swapchainImageIndex >= m_renderCompleteSemaphores.size()))
+    if (!m_swapchainImageAcquired || (m_swapchainImageIndex >= m_renderCompleteSemaphores.size()))
     {
         return nullptr;
     }
@@ -757,7 +755,9 @@ FrameStatus VulkanWindow::AcquireNextFrame()
 {
     if (m_swapchainImageAcquired)
     {
-        SD_LOG(err, "VulkanWindow::AcquireNextFrame called while a swapchain image is already acquired");
+        SD_LOG(
+            err,
+            "VulkanWindow::AcquireNextFrame called while a swapchain image is already acquired");
         return FrameStatus::Error;
     }
     if (!IsCreated() || !m_device || !m_surface)
@@ -778,8 +778,7 @@ FrameStatus VulkanWindow::AcquireNextFrame()
     }
     if (!IsSwapchainReady() || m_frameSlots.empty())
     {
-        return m_surfaceLost ? FrameStatus::SurfaceLost
-                             : FrameStatus::OutOfDate;
+        return m_surfaceLost ? FrameStatus::SurfaceLost : FrameStatus::OutOfDate;
     }
 
     int pixelWidth = 0;
@@ -814,8 +813,9 @@ FrameStatus VulkanWindow::AcquireNextFrame()
         const vk::Result waitResult = frame.fence->Wait();
         if (waitResult != vk::Result::eSuccess)
         {
-            SD_LOG(err, "VulkanWindow::AcquireNextFrame fence wait failed: {}",
-                   vk::to_string(waitResult));
+            SD_LOG(
+                err, "VulkanWindow::AcquireNextFrame fence wait failed: {}",
+                vk::to_string(waitResult));
             return FrameStatus::Error;
         }
     }
@@ -841,8 +841,8 @@ FrameStatus VulkanWindow::AcquireNextFrame()
     }
     if ((acquireResult != vk::Result::eSuccess) && (acquireResult != vk::Result::eSuboptimalKHR))
     {
-        SD_LOG(err, "VulkanWindow::AcquireNextFrame acquire failed: {}",
-               vk::to_string(acquireResult));
+        SD_LOG(
+            err, "VulkanWindow::AcquireNextFrame acquire failed: {}", vk::to_string(acquireResult));
         return FrameStatus::Error;
     }
     if ((acquiredImageIndex >= m_swapchain->GetImageCount()) ||
@@ -869,8 +869,7 @@ FrameStatus VulkanWindow::AcquireNextFrame()
         }
         catch (const std::exception& waitException)
         {
-            SD_LOG(err, "VulkanWindow::AcquireNextFrame WaitIdle failed: {}",
-                   waitException.what());
+            SD_LOG(err, "VulkanWindow::AcquireNextFrame WaitIdle failed: {}", waitException.what());
         }
         return FrameStatus::Error;
     }
@@ -894,8 +893,7 @@ bool VulkanWindow::Present()
         return false;
     }
 
-    VulkanSemaphore* renderComplete =
-        m_renderCompleteSemaphores[m_swapchainImageIndex].get();
+    VulkanSemaphore* renderComplete = m_renderCompleteSemaphores[m_swapchainImageIndex].get();
 
     // Recoverable presentation results are recorded for the next AcquireNextFrame.
     const vk::Result presentResult =
@@ -939,8 +937,8 @@ bool VulkanWindow::Present()
                 return true;
             }
 
-            const vk::Extent2D windowSizeInPixels{static_cast<uint32_t>(pixelWidth),
-                                                  static_cast<uint32_t>(pixelHeight)};
+            const vk::Extent2D windowSizeInPixels{
+                static_cast<uint32_t>(pixelWidth), static_cast<uint32_t>(pixelHeight)};
             const vk::Extent2D expectedExtent =
                 SelectSwapchainExtent(capabilities, windowSizeInPixels);
             const vk::Extent2D swapchainExtent = m_swapchain->GetImageExtent();

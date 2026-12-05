@@ -9,10 +9,9 @@ class VulkanBuffer;
 class VulkanDevice;
 class VulkanDescriptorSet;
 
-[[nodiscard]] constexpr vk::DescriptorSetLayoutBinding
-MakeDescriptorSetLayoutBinding(uint32_t binding, vk::DescriptorType descriptorType,
-                               vk::ShaderStageFlags stageFlags,
-                               uint32_t descriptorCount = 1) noexcept
+[[nodiscard]] constexpr vk::DescriptorSetLayoutBinding MakeDescriptorSetLayoutBinding(
+    uint32_t binding, vk::DescriptorType descriptorType, vk::ShaderStageFlags stageFlags,
+    uint32_t descriptorCount = 1) noexcept
 {
     return {binding, descriptorType, descriptorCount, stageFlags};
 }
@@ -20,8 +19,8 @@ MakeDescriptorSetLayoutBinding(uint32_t binding, vk::DescriptorType descriptorTy
 class VulkanDescriptorSetLayout : public rad::RefCounted<VulkanDescriptorSetLayout>
 {
 public:
-    VulkanDescriptorSetLayout(rad::Ref<VulkanDevice> device,
-                              const vk::DescriptorSetLayoutCreateInfo& createInfo);
+    VulkanDescriptorSetLayout(
+        rad::Ref<VulkanDevice> device, const vk::DescriptorSetLayoutCreateInfo& createInfo);
     ~VulkanDescriptorSetLayout();
 
     VulkanDescriptorSetLayout(const VulkanDescriptorSetLayout&) = delete;
@@ -39,8 +38,8 @@ private:
 class VulkanDescriptorPool : public rad::RefCounted<VulkanDescriptorPool>
 {
 public:
-    VulkanDescriptorPool(rad::Ref<VulkanDevice> device,
-                         const vk::DescriptorPoolCreateInfo& createInfo);
+    VulkanDescriptorPool(
+        rad::Ref<VulkanDevice> device, const vk::DescriptorPoolCreateInfo& createInfo);
     ~VulkanDescriptorPool();
 
     VulkanDescriptorPool(const VulkanDescriptorPool&) = delete;
@@ -75,10 +74,9 @@ public:
     [[nodiscard]] VulkanDescriptorPool* GetDescriptorPool() const noexcept { return m_pool.get(); }
     [[nodiscard]] const vk::DescriptorSet& GetHandle() const noexcept { return m_handle; }
 
-    void WriteBuffer(uint32_t binding, vk::DescriptorType descriptorType,
-                     const VulkanBuffer* buffer, vk::DeviceSize offset = 0,
-                     vk::DeviceSize range = vk::WholeSize,
-                     uint32_t arrayElement = 0);
+    void WriteBuffer(
+        uint32_t binding, vk::DescriptorType descriptorType, const VulkanBuffer* buffer,
+        vk::DeviceSize offset = 0, vk::DeviceSize range = vk::WholeSize, uint32_t arrayElement = 0);
 
 private:
     friend class VulkanDescriptorPool;

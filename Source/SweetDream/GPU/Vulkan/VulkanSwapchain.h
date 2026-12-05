@@ -15,8 +15,9 @@ class VulkanSurface;
 class VulkanSwapchain : public rad::RefCounted<VulkanSwapchain>
 {
 public:
-    VulkanSwapchain(rad::Ref<VulkanDevice> device, rad::Ref<VulkanSurface> surface,
-                    const vk::SwapchainCreateInfoKHR& createInfo);
+    VulkanSwapchain(
+        rad::Ref<VulkanDevice> device, rad::Ref<VulkanSurface> surface,
+        const vk::SwapchainCreateInfoKHR& createInfo);
     // The caller must ensure that all rendering and presentation operations
     // using this swapchain have completed before destruction.
     ~VulkanSwapchain();
@@ -38,14 +39,8 @@ public:
     [[nodiscard]] vk::Extent2D GetImageExtent() const noexcept { return m_imageExtent; }
     [[nodiscard]] uint32_t GetImageWidth() const noexcept { return m_imageExtent.width; }
     [[nodiscard]] uint32_t GetImageHeight() const noexcept { return m_imageExtent.height; }
-    [[nodiscard]] uint32_t GetImageArrayLayers() const noexcept
-    {
-        return m_imageArrayLayers;
-    }
-    [[nodiscard]] vk::ImageUsageFlags GetImageUsage() const noexcept
-    {
-        return m_imageUsage;
-    }
+    [[nodiscard]] uint32_t GetImageArrayLayers() const noexcept { return m_imageArrayLayers; }
+    [[nodiscard]] vk::ImageUsageFlags GetImageUsage() const noexcept { return m_imageUsage; }
     [[nodiscard]] vk::SurfaceTransformFlagBitsKHR GetPreTransform() const noexcept
     {
         return m_preTransform;
@@ -54,23 +49,16 @@ public:
     {
         return m_compositeAlpha;
     }
-    [[nodiscard]] vk::PresentModeKHR GetPresentMode() const noexcept
-    {
-        return m_presentMode;
-    }
+    [[nodiscard]] vk::PresentModeKHR GetPresentMode() const noexcept { return m_presentMode; }
 
-    [[nodiscard]] VulkanImage* GetImage(uint32_t index) const
-    {
-        return m_images.at(index).get();
-    }
+    [[nodiscard]] VulkanImage* GetImage(uint32_t index) const { return m_images.at(index).get(); }
     [[nodiscard]] VulkanImageView* GetImageView(uint32_t index) const
     {
         return m_imageViews.at(index).get();
     }
 
     [[nodiscard]] std::pair<vk::Result, uint32_t> AcquireNextImage(
-        uint64_t timeout, VulkanSemaphore* semaphore, VulkanFence* fence,
-        uint32_t deviceMask = 1);
+        uint64_t timeout, VulkanSemaphore* semaphore, VulkanFence* fence, uint32_t deviceMask = 1);
 
 private:
     rad::Ref<VulkanDevice> m_device;
@@ -83,10 +71,8 @@ private:
     vk::Extent2D m_imageExtent = {};
     uint32_t m_imageArrayLayers = {};
     vk::ImageUsageFlags m_imageUsage = {};
-    vk::SurfaceTransformFlagBitsKHR m_preTransform =
-        vk::SurfaceTransformFlagBitsKHR::eIdentity;
-    vk::CompositeAlphaFlagBitsKHR m_compositeAlpha =
-        vk::CompositeAlphaFlagBitsKHR::eOpaque;
+    vk::SurfaceTransformFlagBitsKHR m_preTransform = vk::SurfaceTransformFlagBitsKHR::eIdentity;
+    vk::CompositeAlphaFlagBitsKHR m_compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
     vk::PresentModeKHR m_presentMode = vk::PresentModeKHR::eImmediate;
 
     std::vector<rad::Ref<VulkanImage>> m_images;

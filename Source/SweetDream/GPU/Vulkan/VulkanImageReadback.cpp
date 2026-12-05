@@ -29,13 +29,15 @@ std::size_t GetTexelSize(vk::Format format)
     case HdrFormat:
         return 16;
     default:
-        throw std::invalid_argument("Unsupported VulkanImageReadback format: " + vk::to_string(format));
+        throw std::invalid_argument(
+            "Unsupported VulkanImageReadback format: " + vk::to_string(format));
     }
 }
 
 } // namespace
 
-VulkanImageReadback::VulkanImageReadback(VulkanDevice* device) : m_device(device)
+VulkanImageReadback::VulkanImageReadback(VulkanDevice* device) :
+    m_device(device)
 {
     if (!m_device)
     {
@@ -76,7 +78,8 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
         throw std::invalid_argument(
             "VulkanImageReadback requires a single-sample 2D image with transfer-source usage");
     }
-    if (before.layout == vk::ImageLayout::eUndefined || after.layout == vk::ImageLayout::eUndefined ||
+    if (before.layout == vk::ImageLayout::eUndefined ||
+        after.layout == vk::ImageLayout::eUndefined ||
         after.layout == vk::ImageLayout::ePreinitialized)
     {
         throw std::invalid_argument(
@@ -95,8 +98,8 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
     if (blit && sourceFormat != vk::Format::eR16G16B16A16Sfloat &&
         sourceFormat != vk::Format::eB10G11R11UfloatPack32)
     {
-        throw std::invalid_argument("VulkanImageReadback::ExecuteHDR does not support " +
-                                    vk::to_string(sourceFormat));
+        throw std::invalid_argument(
+            "VulkanImageReadback::ExecuteHDR does not support " + vk::to_string(sourceFormat));
     }
 
     const auto format = hdr ? HdrFormat : sourceFormat;
@@ -119,7 +122,8 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
         const auto tiling = source->GetTiling();
         if (tiling != vk::ImageTiling::eOptimal && tiling != vk::ImageTiling::eLinear)
         {
-            throw std::invalid_argument("VulkanImageReadback HDR blit requires optimal or linear tiling");
+            throw std::invalid_argument(
+                "VulkanImageReadback HDR blit requires optimal or linear tiling");
         }
         const auto physicalDevice = m_device->GetPhysicalDevice();
         const auto& dispatcher = m_device->GetDispatcher();
@@ -127,15 +131,16 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
         const auto sourceFeatures = tiling == vk::ImageTiling::eOptimal
                                         ? properties.optimalTilingFeatures
                                         : properties.linearTilingFeatures;
-        const auto targetFeatures = physicalDevice.getFormatProperties(HdrFormat, dispatcher)
-                                        .optimalTilingFeatures;
-        constexpr auto required = vk::FormatFeatureFlagBits::eBlitDst |
-                                  vk::FormatFeatureFlagBits::eTransferSrc;
+        const auto targetFeatures =
+            physicalDevice.getFormatProperties(HdrFormat, dispatcher).optimalTilingFeatures;
+        constexpr auto required =
+            vk::FormatFeatureFlagBits::eBlitDst | vk::FormatFeatureFlagBits::eTransferSrc;
         if (!(sourceFeatures & vk::FormatFeatureFlagBits::eBlitSrc) ||
             !HasAllBits(targetFeatures, required))
         {
-            throw std::runtime_error("VulkanImageReadback cannot blit " + vk::to_string(sourceFormat) +
-                                     " to RGBA32F on this device");
+            throw std::runtime_error(
+                "VulkanImageReadback cannot blit " + vk::to_string(sourceFormat) +
+                " to RGBA32F on this device");
         }
         constexpr auto maxOffset = static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
         if (extent.width > maxOffset || extent.height > maxOffset)
@@ -144,16 +149,16 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
         }
         if (!m_hdrImage || m_hdrImage->GetExtent() != extent)
         {
-            m_hdrImage = m_device->CreateImage2D(extent.width, extent.height, HdrFormat,
-                                                 vk::ImageUsageFlagBits::eTransferDst |
-                                                 vk::ImageUsageFlagBits::eTransferSrc);
+            m_hdrImage = m_device->CreateImage2D(
+                extent.width, extent.height, HdrFormat,
+                vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc);
         }
     }
     if (!m_buffer || m_buffer->GetSize() < sizeBytes)
     {
-        m_buffer = m_device->CreateBuffer(sizeBytes, vk::BufferUsageFlagBits::eTransferDst,
-                                          VMA_MEMORY_USAGE_AUTO,
-                                          VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT);
+        m_buffer = m_device->CreateBuffer(
+            sizeBytes, vk::BufferUsageFlagBits::eTransferDst, VMA_MEMORY_USAGE_AUTO,
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT);
     }
 
     constexpr vk::ImageSubresourceRange range{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
@@ -166,37 +171,41 @@ VulkanImageReadback::Layout VulkanImageReadback::ExecuteImpl(
     const auto sourceReadStage = blit ? blitStage : copyStage;
     const auto image = source->GetHandle();
     const auto buffer = m_buffer->GetHandle();
-    command->ImageMemoryBarrier(image, range, before.layout, transferLayout,
-                                before.stage, before.access, sourceReadStage, transferRead);
+    command->ImageMemoryBarrier(
+        image, range, before.layout, transferLayout, before.stage, before.access, sourceReadStage,
+        transferRead);
 
     auto copyImage = image;
     if (blit)
     {
         copyImage = m_hdrImage->GetHandle();
         constexpr auto dstLayout = vk::ImageLayout::eTransferDstOptimal;
-        command->ImageMemoryBarrier(copyImage, range, vk::ImageLayout::eUndefined, dstLayout,
-                                    {}, {}, blitStage, transferWrite);
+        command->ImageMemoryBarrier(
+            copyImage, range, vk::ImageLayout::eUndefined, dstLayout, {}, {}, blitStage,
+            transferWrite);
         vk::ImageBlit region;
         region.srcSubresource = layers;
         region.dstSubresource = layers;
-        region.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(extent.width),
-                                           static_cast<int32_t>(extent.height), 1};
+        region.srcOffsets[1] = vk::Offset3D{
+            static_cast<int32_t>(extent.width), static_cast<int32_t>(extent.height), 1};
         region.dstOffsets[1] = region.srcOffsets[1];
-        command->BlitImage(image, transferLayout, copyImage, dstLayout, region, vk::Filter::eNearest);
-        command->ImageMemoryBarrier(copyImage, range, dstLayout, transferLayout,
-                                    blitStage, transferWrite, copyStage, transferRead);
+        command->BlitImage(
+            image, transferLayout, copyImage, dstLayout, region, vk::Filter::eNearest);
+        command->ImageMemoryBarrier(
+            copyImage, range, dstLayout, transferLayout, blitStage, transferWrite, copyStage,
+            transferRead);
     }
 
     vk::BufferImageCopy copy;
     copy.imageSubresource = layers;
     copy.imageExtent = extent;
     command->CopyImageToBuffer(copyImage, transferLayout, buffer, copy);
-    command->BufferMemoryBarrier(buffer, copyStage, transferWrite,
-                                 vk::PipelineStageFlagBits2::eHost, vk::AccessFlagBits2::eHostRead,
-                                 0, sizeBytes);
-    command->ImageMemoryBarrier(image, range, transferLayout, after.layout,
-                                sourceReadStage | before.stage, transferRead | before.access,
-                                after.stage, after.access);
+    command->BufferMemoryBarrier(
+        buffer, copyStage, transferWrite, vk::PipelineStageFlagBits2::eHost,
+        vk::AccessFlagBits2::eHostRead, 0, sizeBytes);
+    command->ImageMemoryBarrier(
+        image, range, transferLayout, after.layout, sourceReadStage | before.stage,
+        transferRead | before.access, after.stage, after.access);
 
     m_layout = {format, {extent.width, extent.height}, rowBytes, sizeBytes};
     return m_layout;
@@ -266,13 +275,14 @@ bool VulkanImageReadback::SaveHDR(const std::string& fileName)
     const auto pixelCount = pixels.size() / 4;
     for (std::size_t i = 0; i < pixelCount; ++i)
     {
-        pixels[3 * i]     = pixels[4 * i];
+        pixels[3 * i] = pixels[4 * i];
         pixels[3 * i + 1] = pixels[4 * i + 1];
         pixels[3 * i + 2] = pixels[4 * i + 2];
     }
     pixels.resize(pixelCount * 3);
-    return rad::ImageFloat32(static_cast<int>(width), static_cast<int>(height), 3,
-                             std::move(pixels)).SaveHDR(fileName);
+    return rad::ImageFloat32(
+               static_cast<int>(width), static_cast<int>(height), 3, std::move(pixels))
+        .SaveHDR(fileName);
 }
 
 void VulkanImageReadback::RequireRecordedCopy() const

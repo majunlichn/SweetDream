@@ -87,8 +87,9 @@ Kd 1 1 1
     EXPECT_EQ(material->m_alphaMode, sd::AlphaMode::Blend);
     EXPECT_TRUE(material->m_baseColor.isApprox(rad::Vector4f{0.25f, 0.5f, 0.75f, 0.5f}));
     ASSERT_TRUE(material->m_baseColorTexture);
-    EXPECT_EQ(material->m_baseColorTexture->m_texture.m_image->m_path,
-              model.parent_path() / "textures" / "albedo.png");
+    EXPECT_EQ(
+        material->m_baseColorTexture->m_texture.m_image->m_path,
+        model.parent_path() / "textures" / "albedo.png");
 
     auto triangulated = sd::SceneImporter::Import(model, {.triangulate = true});
     ASSERT_TRUE(triangulated) << triangulated.error().m_message;
@@ -161,7 +162,8 @@ TEST(SceneImporter, ImportsGltfInstancesWithAnEmbeddedTexture)
     ASSERT_TRUE(mesh);
     EXPECT_EQ(mesh, right->m_meshes.front());
     ASSERT_TRUE(left->GetCachedWorldTransform());
-    EXPECT_TRUE((left->GetCachedWorldTransform()->topRightCorner<3, 1>().isApprox(rad::Vector3f{4, 0, 0})));
+    EXPECT_TRUE(
+        (left->GetCachedWorldTransform()->topRightCorner<3, 1>().isApprox(rad::Vector3f{4, 0, 0})));
     ASSERT_EQ(mesh->m_primitives.size(), 1u);
     const auto& material = mesh->m_primitives.front().m_material;
     ASSERT_TRUE(material);
@@ -174,12 +176,16 @@ TEST(SceneImporter, ImportsGltfInstancesWithAnEmbeddedTexture)
     ASSERT_TRUE(image);
     const auto& dataTexture = material->m_metallicRoughnessTexture->m_texture;
     EXPECT_EQ(image, dataTexture.m_image);
-    EXPECT_EQ(binding.m_texture.m_sampler, (sd::SamplerDesc{
-        sd::TextureWrap::MirroredRepeat, sd::TextureWrap::ClampToEdge,
-        sd::TextureFilter::Nearest, sd::TextureFilter::Nearest, sd::TextureMipFilter::None}));
-    EXPECT_EQ(dataTexture.m_sampler, (sd::SamplerDesc{
-        sd::TextureWrap::Repeat, sd::TextureWrap::Repeat,
-        sd::TextureFilter::Linear, sd::TextureFilter::Linear, sd::TextureMipFilter::Nearest}));
+    EXPECT_EQ(
+        binding.m_texture.m_sampler,
+        (sd::SamplerDesc{
+            sd::TextureWrap::MirroredRepeat, sd::TextureWrap::ClampToEdge,
+            sd::TextureFilter::Nearest, sd::TextureFilter::Nearest, sd::TextureMipFilter::None}));
+    EXPECT_EQ(
+        dataTexture.m_sampler,
+        (sd::SamplerDesc{
+            sd::TextureWrap::Repeat, sd::TextureWrap::Repeat, sd::TextureFilter::Linear,
+            sd::TextureFilter::Linear, sd::TextureMipFilter::Nearest}));
     EXPECT_EQ(image->m_sourceType, sd::ImageSourceType::Encoded);
     EXPECT_FALSE(image->m_bytes.empty());
 }
@@ -282,8 +288,11 @@ TEST(Scene, RejectsMalformedPolygonEditsInMixedTopologyMesh)
     mesh->m_primitives.push_back({{0}, {}, sd::MeshTopology::PointList});
     mesh->m_primitives.push_back({{0, 1}, {}, sd::MeshTopology::LineList});
     const std::vector<std::uint32_t> faceVertexCounts{3, 4, 5};
-    mesh->m_primitives.push_back({{0, 1, 2, 0, 1, 4, 3, 0, 1, 4, 2, 3},
-                                  {}, sd::MeshTopology::PolygonList, faceVertexCounts});
+    mesh->m_primitives.push_back(
+        {{0, 1, 2, 0, 1, 4, 3, 0, 1, 4, 2, 3},
+         {},
+         sd::MeshTopology::PolygonList,
+         faceVertexCounts});
     const auto node = sd::SceneNode::Create();
     node->m_meshes.push_back(mesh);
     ASSERT_TRUE(scene.AttachNode(node));
@@ -467,7 +476,8 @@ TEST(Scene, RejectedReparentKeepsTheOriginalHierarchyAndPose)
 
     for (const auto& parent : {singularParent, distantParent})
     {
-        const auto result = scene.ReparentNode(child.value(), parent, sd::Scene::ReparentMode::KeepWorld);
+        const auto result =
+            scene.ReparentNode(child.value(), parent, sd::Scene::ReparentMode::KeepWorld);
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().m_code, sd::SceneErrorCode::InvalidTransform);
         EXPECT_EQ(child.value()->GetParent(), root.value().get());
@@ -525,7 +535,8 @@ TEST(Camera, ProjectsFiniteAndInfinitePerspectiveDepthRanges)
         const auto infinite = camera.ComputeProjection(depth);
         ASSERT_TRUE(infinite);
         const auto near = rad::ProjectToNdc(infinite.value(), rad::Vector3f{0.0f, 0.0f, -1.0f});
-        const auto distant = rad::ProjectToNdc(infinite.value(), rad::Vector3f{0.0f, 0.0f, -100000.0f});
+        const auto distant =
+            rad::ProjectToNdc(infinite.value(), rad::Vector3f{0.0f, 0.0f, -100000.0f});
         EXPECT_NEAR(near.z(), nearDepth, 1e-6f);
         EXPECT_LT(distant.z(), 1.0f);
         EXPECT_GT(distant.z(), 0.9999f);
@@ -562,7 +573,7 @@ TEST(Scene, ValidatesRangeAndConeAsLightTypeChanges)
     sd::Scene scene;
     const auto node = sd::SceneNode::Create();
     auto& light = node->m_light.emplace();
-    light.m_range = 0.0f; // Ignored for directional lights.
+    light.m_range = 0.0f;          // Ignored for directional lights.
     light.m_innerConeAngle = 1.0f; // Ignored for directional and point lights.
     ASSERT_TRUE(scene.AttachNode(node));
 

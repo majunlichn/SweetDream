@@ -10,7 +10,7 @@ namespace sd
 struct TextureSlot
 {
     const char* label;
-    std::optional<TextureBinding> Material::*binding;
+    std::optional<TextureBinding> Material::* binding;
     bool srgb = false;
 }; // struct TextureSlot
 

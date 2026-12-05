@@ -69,7 +69,8 @@ void CameraController::FrameModel(float aspect)
     // ModelViewer normalizes each model to fit inside a unit sphere at the origin.
     constexpr float padding = 1.12f;
     const float limitingAspect = std::min(aspect, 1.0f);
-    const double halfAngle = std::atan(std::tan(static_cast<double>(GetVerticalFov()) / 2.0) * limitingAspect);
+    const double halfAngle =
+        std::atan(std::tan(static_cast<double>(GetVerticalFov()) / 2.0) * limitingAspect);
     m_yaw = -0.52f;
     m_pitch = -0.27f;
     m_orbitTarget.setZero();
@@ -84,12 +85,23 @@ void CameraController::LookAt(Axis axis)
     m_pitch = 0.0f;
     switch (axis)
     {
-    case Axis::PositiveX: m_yaw = -HalfPi; break;
-    case Axis::PositiveY: m_pitch = -HalfPi; break;
-    case Axis::PositiveZ: break;
-    case Axis::NegativeX: m_yaw = HalfPi; break;
-    case Axis::NegativeY: m_pitch = HalfPi; break;
-    case Axis::NegativeZ: m_yaw = std::numbers::pi_v<float>; break;
+    case Axis::PositiveX:
+        m_yaw = -HalfPi;
+        break;
+    case Axis::PositiveY:
+        m_pitch = -HalfPi;
+        break;
+    case Axis::PositiveZ:
+        break;
+    case Axis::NegativeX:
+        m_yaw = HalfPi;
+        break;
+    case Axis::NegativeY:
+        m_pitch = HalfPi;
+        break;
+    case Axis::NegativeZ:
+        m_yaw = std::numbers::pi_v<float>;
+        break;
     }
     m_orbitTarget.setZero();
     UpdateOrbitPosition();
@@ -115,14 +127,15 @@ void CameraController::Rotate(float dx, float dy, float sensitivity)
     const double yawDelta = static_cast<double>(RotationRadiansPerPixel * dx) * sensitivity;
     const double pitchDelta = static_cast<double>(RotationRadiansPerPixel * dy) * sensitivity;
     m_yaw = static_cast<float>(std::remainder(m_yaw + yawDelta, FullTurn));
-    m_pitch = static_cast<float>(std::clamp(m_pitch - pitchDelta,
-                                            -static_cast<double>(HalfPi), static_cast<double>(HalfPi)));
+    m_pitch = static_cast<float>(std::clamp(
+        m_pitch - pitchDelta, -static_cast<double>(HalfPi), static_cast<double>(HalfPi)));
 }
 
 void CameraController::Pan(float dx, float dy, float viewportHeight)
 {
-    const float viewHeight = m_projection == CameraType::Orthographic ? m_orthoHeight :
-        2.0f * m_orbitDistance * std::tan(GetVerticalFov() / 2.0f);
+    const float viewHeight = m_projection == CameraType::Orthographic
+                                 ? m_orthoHeight
+                                 : 2.0f * m_orbitDistance * std::tan(GetVerticalFov() / 2.0f);
     const float unitsPerPixel = viewHeight / std::max(viewportHeight, 1.0f);
     const auto right = GetRight();
     const rad::Vector3f up = right.cross(GetForward());
@@ -151,7 +164,8 @@ void CameraController::Zoom(float steps)
 
 void CameraController::MoveFly(float right, float up, float forward, bool fast, float deltaTime)
 {
-    const rad::Vector3f motion = GetRight() * right + rad::Vector3f::UnitY() * up + GetForward() * forward;
+    const rad::Vector3f motion =
+        GetRight() * right + rad::Vector3f::UnitY() * up + GetForward() * forward;
     if (!motion.isZero())
     {
         const float distance = m_flySpeed * (fast ? 4.0f : 1.0f) * std::min(deltaTime, 0.05f);
@@ -195,7 +209,8 @@ rad::Matrix4f CameraController::ComputeProjection(float aspect) const
     camera.m_orthographicHeight = m_orthoHeight;
     camera.m_nearPlane = static_cast<float>(std::max(0.002, (centerDepth - 1.0) * 0.01));
     camera.m_farPlane = m_projection == CameraType::Perspective && farPlane > maxFloat
-        ? std::numeric_limits<float>::infinity() : static_cast<float>(std::min(farPlane, maxFloat));
+                            ? std::numeric_limits<float>::infinity()
+                            : static_cast<float>(std::min(farPlane, maxFloat));
     return camera.ComputeProjection(rad::ClipDepth::ZeroToOne).value();
 }
 

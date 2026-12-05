@@ -45,14 +45,12 @@ VulkanSwapchain::VulkanSwapchain(
     }
     if (m_imageArrayLayers == 0)
     {
-        throw std::invalid_argument(
-            "VulkanSwapchain requires at least one image array layer");
+        throw std::invalid_argument("VulkanSwapchain requires at least one image array layer");
     }
 
     try
     {
-        m_handle =
-            m_device->GetHandle().createSwapchainKHR(createInfo, nullptr, GetDispatcher());
+        m_handle = m_device->GetHandle().createSwapchainKHR(createInfo, nullptr, GetDispatcher());
 
         const std::vector<vk::Image> handles =
             m_device->GetHandle().getSwapchainImagesKHR(m_handle, GetDispatcher());
@@ -68,8 +66,7 @@ VulkanSwapchain::VulkanSwapchain(
         vk::ImageCreateInfo imageCreateInfo;
         imageCreateInfo.imageType = vk::ImageType::e2D;
         imageCreateInfo.format = m_imageFormat;
-        imageCreateInfo.extent =
-            vk::Extent3D{m_imageExtent.width, m_imageExtent.height, 1};
+        imageCreateInfo.extent = vk::Extent3D{m_imageExtent.width, m_imageExtent.height, 1};
         imageCreateInfo.mipLevels = 1;
         imageCreateInfo.arrayLayers = m_imageArrayLayers;
         imageCreateInfo.samples = vk::SampleCountFlagBits::e1;
@@ -81,14 +78,12 @@ VulkanSwapchain::VulkanSwapchain(
         imageCreateInfo.initialLayout = vk::ImageLayout::eUndefined;
 
         const vk::ImageViewType viewType =
-            m_imageArrayLayers == 1 ? vk::ImageViewType::e2D
-                                    : vk::ImageViewType::e2DArray;
+            m_imageArrayLayers == 1 ? vk::ImageViewType::e2D : vk::ImageViewType::e2DArray;
         for (vk::Image handle : handles)
         {
             rad::Ref<VulkanImage> image =
                 VulkanImage::WrapBorrowed(m_device, imageCreateInfo, handle);
-            rad::Ref<VulkanImageView> imageView =
-                image->CreateView(viewType, m_imageFormat);
+            rad::Ref<VulkanImageView> imageView = image->CreateView(viewType, m_imageFormat);
             m_images.push_back(std::move(image));
             m_imageViews.push_back(std::move(imageView));
         }
@@ -99,8 +94,7 @@ VulkanSwapchain::VulkanSwapchain(
         m_images.clear();
         if (m_handle)
         {
-            m_device->GetHandle().destroySwapchainKHR(m_handle, nullptr,
-                                                       GetDispatcher());
+            m_device->GetHandle().destroySwapchainKHR(m_handle, nullptr, GetDispatcher());
             m_handle = nullptr;
         }
         throw;
@@ -128,13 +122,11 @@ const vk::detail::DispatchLoaderDynamic& VulkanSwapchain::GetDispatcher() const 
 }
 
 std::pair<vk::Result, uint32_t> VulkanSwapchain::AcquireNextImage(
-    uint64_t timeout, VulkanSemaphore* semaphore, VulkanFence* fence,
-    uint32_t deviceMask)
+    uint64_t timeout, VulkanSemaphore* semaphore, VulkanFence* fence, uint32_t deviceMask)
 {
     if (semaphore == nullptr && fence == nullptr)
     {
-        throw std::invalid_argument(
-            "AcquireNextImage requires a semaphore or fence");
+        throw std::invalid_argument("AcquireNextImage requires a semaphore or fence");
     }
     if (semaphore != nullptr && semaphore->GetDevice() != m_device.get())
     {
@@ -143,8 +135,7 @@ std::pair<vk::Result, uint32_t> VulkanSwapchain::AcquireNextImage(
     }
     if (fence != nullptr && fence->GetDevice() != m_device.get())
     {
-        throw std::invalid_argument(
-            "AcquireNextImage fence belongs to a different VulkanDevice");
+        throw std::invalid_argument("AcquireNextImage fence belongs to a different VulkanDevice");
     }
     if (deviceMask == 0)
     {
@@ -154,8 +145,7 @@ std::pair<vk::Result, uint32_t> VulkanSwapchain::AcquireNextImage(
     vk::AcquireNextImageInfoKHR acquireInfo;
     acquireInfo.swapchain = m_handle;
     acquireInfo.timeout = timeout;
-    acquireInfo.semaphore =
-        semaphore != nullptr ? semaphore->GetHandle() : vk::Semaphore{};
+    acquireInfo.semaphore = semaphore != nullptr ? semaphore->GetHandle() : vk::Semaphore{};
     acquireInfo.fence = fence != nullptr ? fence->GetHandle() : vk::Fence{};
     acquireInfo.deviceMask = deviceMask;
 
@@ -165,8 +155,7 @@ std::pair<vk::Result, uint32_t> VulkanSwapchain::AcquireNextImage(
     {
         rawResult = GetDispatcher().vkAcquireNextImage2KHR(
             static_cast<VkDevice>(m_device->GetHandle()),
-            reinterpret_cast<const VkAcquireNextImageInfoKHR*>(&acquireInfo),
-            &acquiredImageIndex);
+            reinterpret_cast<const VkAcquireNextImageInfoKHR*>(&acquireInfo), &acquiredImageIndex);
     }
     else
     {
@@ -177,9 +166,8 @@ std::pair<vk::Result, uint32_t> VulkanSwapchain::AcquireNextImage(
                 "for a non-default device mask");
         }
         rawResult = GetDispatcher().vkAcquireNextImageKHR(
-            static_cast<VkDevice>(m_device->GetHandle()),
-            static_cast<VkSwapchainKHR>(m_handle), timeout,
-            static_cast<VkSemaphore>(acquireInfo.semaphore),
+            static_cast<VkDevice>(m_device->GetHandle()), static_cast<VkSwapchainKHR>(m_handle),
+            timeout, static_cast<VkSemaphore>(acquireInfo.semaphore),
             static_cast<VkFence>(acquireInfo.fence), &acquiredImageIndex);
     }
     const vk::Result result = static_cast<vk::Result>(rawResult);

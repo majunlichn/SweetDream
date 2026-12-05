@@ -216,9 +216,9 @@ bool Application::RegisterEventHandler(rad::Ref<EventHandler> handler)
 
 bool Application::UnregisterEventHandler(const EventHandler* handler)
 {
-    const auto iterator = std::find_if(m_eventHandlers.begin(), m_eventHandlers.end(),
-                                       [handler](const rad::Ref<EventHandler>& item)
-                                       { return item.get() == handler; });
+    const auto iterator = std::find_if(
+        m_eventHandlers.begin(), m_eventHandlers.end(),
+        [handler](const rad::Ref<EventHandler>& item) { return item.get() == handler; });
     if (iterator == m_eventHandlers.end())
     {
         return false;
@@ -230,8 +230,9 @@ bool Application::UnregisterEventHandler(const EventHandler* handler)
 
 bool Application::IsEventHandlerRegistered(const EventHandler* handler) const
 {
-    return std::ranges::any_of(m_eventHandlers, [handler](const rad::Ref<EventHandler>& item)
-                               { return item.get() == handler; });
+    return std::ranges::any_of(
+        m_eventHandlers,
+        [handler](const rad::Ref<EventHandler>& item) { return item.get() == handler; });
 }
 
 bool Application::IsInitialized() const noexcept

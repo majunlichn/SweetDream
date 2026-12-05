@@ -20,8 +20,8 @@ public:
 
     [[nodiscard]] VulkanDevice* GetDevice() const noexcept { return m_device.get(); }
 
-    void UploadBuffer(VulkanBuffer* buffer, const void* data,
-                      vk::DeviceSize size, vk::DeviceSize offset = 0);
+    void UploadBuffer(
+        VulkanBuffer* buffer, const void* data, vk::DeviceSize size, vk::DeviceSize offset = 0);
     void SubmitAndWait();
 
 private:

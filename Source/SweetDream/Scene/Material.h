@@ -23,14 +23,17 @@ enum class ImageSourceType
 class ImageAsset final : public rad::RefCounted<ImageAsset>
 {
 public:
-    [[nodiscard]] static rad::Ref<ImageAsset> Create() { return rad::Ref<ImageAsset>{new ImageAsset}; }
+    [[nodiscard]] static rad::Ref<ImageAsset> Create()
+    {
+        return rad::Ref<ImageAsset>{new ImageAsset};
+    }
 
     std::string m_name;
     ImageSourceType m_sourceType = ImageSourceType::ExternalFile;
-    rad::FilePath m_path; // ExternalFile only.
+    rad::FilePath m_path;           // ExternalFile only.
     std::vector<std::byte> m_bytes; // Encoded image or tightly packed RGBA8 rows, top to bottom.
-    std::string m_mimeType; // Optional hint for Encoded.
-    std::uint32_t m_width = 0; // Rgba8 only.
+    std::string m_mimeType;         // Optional hint for Encoded.
+    std::uint32_t m_width = 0;      // Rgba8 only.
     std::uint32_t m_height = 0;
 }; // class ImageAsset
 

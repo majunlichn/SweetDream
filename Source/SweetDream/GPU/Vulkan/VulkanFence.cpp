@@ -7,8 +7,7 @@
 namespace sd
 {
 
-VulkanFence::VulkanFence(rad::Ref<VulkanDevice> device,
-                         const vk::FenceCreateInfo& createInfo) :
+VulkanFence::VulkanFence(rad::Ref<VulkanDevice> device, const vk::FenceCreateInfo& createInfo) :
     m_device(std::move(device))
 {
     if (!m_device)

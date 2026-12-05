@@ -45,9 +45,9 @@ public:
     [[nodiscard]] ImGuiStyle& GetStyle() const;
 
     // Optional; ImGui embeds a default font if none are added.
-    ImFont* AddFontFromFileTTF(const char* filename, float sizePixels = 0.0f,
-                               const ImFontConfig* fontCfg = nullptr,
-                               const ImWchar* glyphRanges = nullptr);
+    ImFont* AddFontFromFileTTF(
+        const char* filename, float sizePixels = 0.0f, const ImFontConfig* fontCfg = nullptr,
+        const ImWchar* glyphRanges = nullptr);
 
     // Feed SDL events before NewFrame(). Check GetIO().WantCapture* to gate app input.
     bool ProcessEvent(const SDL_Event& event);

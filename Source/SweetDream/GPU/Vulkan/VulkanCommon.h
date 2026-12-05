@@ -123,20 +123,21 @@ inline constexpr VulkanVersion TargetVulkanApiVersion = VK_API_VERSION_1_4;
     case vk::Format::eB8G8R8Srgb:
     case vk::Format::eR8G8B8A8Srgb:
     case vk::Format::eB8G8R8A8Srgb:
-    case vk::Format::eA8B8G8R8SrgbPack32: return true;
-    default: return false;
+    case vk::Format::eA8B8G8R8SrgbPack32:
+        return true;
+    default:
+        return false;
     }
 }
 
-[[nodiscard]] bool Contains(const std::vector<vk::LayerProperties>& properties,
-                            std::string_view name);
-[[nodiscard]] bool Contains(const std::vector<vk::ExtensionProperties>& properties,
-                            std::string_view name);
+[[nodiscard]] bool Contains(
+    const std::vector<vk::LayerProperties>& properties, std::string_view name);
+[[nodiscard]] bool Contains(
+    const std::vector<vk::ExtensionProperties>& properties, std::string_view name);
 
 // vk::Flags helpers (HasAllBits / HasAnyBits / HasNoBits).
 template <typename BitType>
-[[nodiscard]] constexpr bool HasAllBits(vk::Flags<BitType> flags,
-                                        vk::Flags<BitType> bits) noexcept
+[[nodiscard]] constexpr bool HasAllBits(vk::Flags<BitType> flags, vk::Flags<BitType> bits) noexcept
 {
     return (flags & bits) == bits;
 }
@@ -148,8 +149,7 @@ template <typename BitType>
 }
 
 template <typename BitType>
-[[nodiscard]] constexpr bool HasAnyBits(vk::Flags<BitType> flags,
-                                        vk::Flags<BitType> bits) noexcept
+[[nodiscard]] constexpr bool HasAnyBits(vk::Flags<BitType> flags, vk::Flags<BitType> bits) noexcept
 {
     return static_cast<bool>(flags & bits);
 }
@@ -161,8 +161,7 @@ template <typename BitType>
 }
 
 template <typename BitType>
-[[nodiscard]] constexpr bool HasNoBits(vk::Flags<BitType> flags,
-                                       vk::Flags<BitType> bits) noexcept
+[[nodiscard]] constexpr bool HasNoBits(vk::Flags<BitType> flags, vk::Flags<BitType> bits) noexcept
 {
     return (flags & bits) == vk::Flags<BitType>{};
 }
@@ -180,8 +179,9 @@ inline vk::Result CheckVulkanResult(
 {
     if (rad::UnderlyingCast(result) < 0)
     {
-        SD_LOG(err, "{} failed: {} (at {}:{} in {})", expression, vk::to_string(result),
-               sourceLocation.file_name(), sourceLocation.line(), sourceLocation.function_name());
+        SD_LOG(
+            err, "{} failed: {} (at {}:{} in {})", expression, vk::to_string(result),
+            sourceLocation.file_name(), sourceLocation.line(), sourceLocation.function_name());
         throw vk::SystemError(vk::make_error_code(result), vk::to_string(result));
     }
     return result;

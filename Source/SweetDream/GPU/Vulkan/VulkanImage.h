@@ -11,10 +11,11 @@ class VulkanImageView;
 class VulkanImage : public rad::RefCounted<VulkanImage>
 {
 public:
-    VulkanImage(rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
-                const VmaAllocationCreateInfo& allocationCreateInfo);
-    VulkanImage(rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
-                vk::Image handle);
+    VulkanImage(
+        rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
+        const VmaAllocationCreateInfo& allocationCreateInfo);
+    VulkanImage(
+        rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo, vk::Image handle);
     ~VulkanImage();
 
     VulkanImage(const VulkanImage&) = delete;
@@ -24,8 +25,7 @@ public:
         rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
         const VmaAllocationCreateInfo& allocationCreateInfo);
     static rad::Ref<VulkanImage> WrapBorrowed(
-        rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo,
-        vk::Image handle);
+        rad::Ref<VulkanDevice> device, const vk::ImageCreateInfo& createInfo, vk::Image handle);
 
     [[nodiscard]] VulkanDevice* GetDevice() const noexcept { return m_device.get(); }
     [[nodiscard]] const vk::detail::DispatchLoaderDynamic& GetDispatcher() const noexcept;
@@ -43,10 +43,7 @@ public:
     [[nodiscard]] vk::SampleCountFlagBits GetSamples() const noexcept { return m_samples; }
     [[nodiscard]] vk::ImageTiling GetTiling() const noexcept { return m_tiling; }
     [[nodiscard]] vk::ImageUsageFlags GetUsage() const noexcept { return m_usage; }
-    [[nodiscard]] vk::SharingMode GetSharingMode() const noexcept
-    {
-        return m_sharingMode;
-    }
+    [[nodiscard]] vk::SharingMode GetSharingMode() const noexcept { return m_sharingMode; }
 
     [[nodiscard]] bool IsHostVisible() const noexcept
     {
@@ -58,14 +55,12 @@ public:
     }
 
     rad::Ref<VulkanImageView> CreateView(
-        vk::ImageViewType type, vk::Format format,
-        const vk::ImageSubresourceRange& range,
+        vk::ImageViewType type, vk::Format format, const vk::ImageSubresourceRange& range,
         vk::ComponentMapping components = vk::ComponentMapping());
     rad::Ref<VulkanImageView> CreateView(vk::ImageViewType type, vk::Format format);
     rad::Ref<VulkanImageView> CreateView(vk::ImageViewType type);
-    rad::Ref<VulkanImageView> CreateView2D(uint32_t baseMipLevel = 0,
-                                           uint32_t levelCount = 1,
-                                           uint32_t baseArrayLayer = 0);
+    rad::Ref<VulkanImageView> CreateView2D(
+        uint32_t baseMipLevel = 0, uint32_t levelCount = 1, uint32_t baseArrayLayer = 0);
 
 private:
     rad::Ref<VulkanDevice> m_device;
@@ -90,17 +85,13 @@ private:
 class VulkanImageView : public rad::RefCounted<VulkanImageView>
 {
 public:
-    VulkanImageView(rad::Ref<VulkanImage> image,
-                    const vk::ImageViewCreateInfo& createInfo);
+    VulkanImageView(rad::Ref<VulkanImage> image, const vk::ImageViewCreateInfo& createInfo);
     ~VulkanImageView();
 
     VulkanImageView(const VulkanImageView&) = delete;
     VulkanImageView& operator=(const VulkanImageView&) = delete;
 
-    [[nodiscard]] VulkanDevice* GetDevice() const noexcept
-    {
-        return m_image->GetDevice();
-    }
+    [[nodiscard]] VulkanDevice* GetDevice() const noexcept { return m_image->GetDevice(); }
     [[nodiscard]] const vk::detail::DispatchLoaderDynamic& GetDispatcher() const noexcept;
     [[nodiscard]] VulkanImage* GetImage() const noexcept { return m_image.get(); }
     [[nodiscard]] vk::ImageView GetHandle() const noexcept { return m_handle; }

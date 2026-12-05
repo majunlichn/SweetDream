@@ -21,8 +21,7 @@ struct VulkanFramebufferCreateInfo
 class VulkanFramebuffer : public rad::RefCounted<VulkanFramebuffer>
 {
 public:
-    VulkanFramebuffer(rad::Ref<VulkanDevice> device,
-                      const VulkanFramebufferCreateInfo& createInfo);
+    VulkanFramebuffer(rad::Ref<VulkanDevice> device, const VulkanFramebufferCreateInfo& createInfo);
     ~VulkanFramebuffer();
 
     VulkanFramebuffer(const VulkanFramebuffer&) = delete;

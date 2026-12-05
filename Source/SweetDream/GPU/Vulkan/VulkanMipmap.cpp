@@ -51,7 +51,8 @@ bool SupportsFastPipeline(const VulkanDevice& device)
            (vulkan11.subgroupSupportedStages & compute) &&
            (vulkan11.subgroupSupportedOperations & vk::SubgroupFeatureFlagBits::eShuffle) &&
            (vulkan13.requiredSubgroupSizeStages & compute) &&
-           vulkan13.minSubgroupSize <= FastSubgroupSize && vulkan13.maxSubgroupSize >= FastSubgroupSize &&
+           vulkan13.minSubgroupSize <= FastSubgroupSize &&
+           vulkan13.maxSubgroupSize >= FastSubgroupSize &&
            vulkan13.maxComputeWorkgroupSubgroups >= FastWorkgroupSize / FastSubgroupSize &&
            limits.maxComputeWorkGroupInvocations >= FastWorkgroupSize &&
            limits.maxComputeWorkGroupSize[0] >= FastWorkgroupSize &&
@@ -63,9 +64,11 @@ std::span<const uint32_t> MipmapShader(vk::Format format, bool fast)
 {
     if (format == vk::Format::eR8G8B8A8Unorm)
     {
-        return fast ? std::span<const uint32_t>{FastRgba8} : std::span<const uint32_t>{GeneralRgba8};
+        return fast ? std::span<const uint32_t>{FastRgba8}
+                    : std::span<const uint32_t>{GeneralRgba8};
     }
-    return fast ? std::span<const uint32_t>{FastRgba32f} : std::span<const uint32_t>{GeneralRgba32f};
+    return fast ? std::span<const uint32_t>{FastRgba32f}
+                : std::span<const uint32_t>{GeneralRgba32f};
 }
 
 vk::Extent2D LevelExtent(const VulkanImage& image, uint32_t level)
@@ -80,7 +83,8 @@ uint32_t DivideRoundUp(uint32_t value, uint32_t divisor)
 
 } // namespace
 
-VulkanMipmap::VulkanMipmap(VulkanDevice* device) : m_device(device)
+VulkanMipmap::VulkanMipmap(VulkanDevice* device) :
+    m_device(device)
 {
     if (!device)
     {
@@ -104,8 +108,9 @@ void VulkanMipmap::SetImage(VulkanImage* image)
         (image->GetFormat() != vk::Format::eR8G8B8A8Unorm &&
          image->GetFormat() != vk::Format::eR32G32B32A32Sfloat))
     {
-        throw std::invalid_argument("VulkanMipmap requires an optimal single-layer, single-sample "
-                                    "2D RGBA8 UNORM or RGBA32F image on its device");
+        throw std::invalid_argument(
+            "VulkanMipmap requires an optimal single-layer, single-sample "
+            "2D RGBA8 UNORM or RGBA32F image on its device");
     }
     if (image == m_image.get())
     {
@@ -117,9 +122,10 @@ void VulkanMipmap::SetImage(VulkanImage* image)
     const uint32_t levels = image->GetMipLevels();
     if (levels > 1)
     {
-        const auto features = m_device->GetPhysicalDevice()
-                                  .getFormatProperties(image->GetFormat(), m_device->GetDispatcher())
-                                  .optimalTilingFeatures;
+        const auto features =
+            m_device->GetPhysicalDevice()
+                .getFormatProperties(image->GetFormat(), m_device->GetDispatcher())
+                .optimalTilingFeatures;
         if (!(image->GetUsage() & vk::ImageUsageFlagBits::eStorage) ||
             !(features & vk::FormatFeatureFlagBits::eStorageImage))
         {
@@ -144,12 +150,13 @@ void VulkanMipmap::SetImage(VulkanImage* image)
             {
                 const std::array bindings{
                     MakeDescriptorSetLayoutBinding(0, StorageImage, stage),
-                    MakeDescriptorSetLayoutBinding(1, StorageImage, stage,
-                                                   fast ? MaxFastLevels : MaxGeneralLevels),
+                    MakeDescriptorSetLayoutBinding(
+                        1, StorageImage, stage, fast ? MaxFastLevels : MaxGeneralLevels),
                 };
                 variant.setLayout = m_device->CreateDescriptorSetLayout(bindings);
                 variant.layout = m_device->CreatePipelineLayout(
-                    variant.setLayout->GetHandle(), vk::PushConstantRange{stage, 0, sizeof(uint32_t)});
+                    variant.setLayout->GetHandle(),
+                    vk::PushConstantRange{stage, 0, sizeof(uint32_t)});
             }
             if (variant.format != format)
             {
@@ -159,7 +166,8 @@ void VulkanMipmap::SetImage(VulkanImage* image)
                     stage, m_device->CreateShaderModule(MipmapShader(format, fast))};
                 if (fast)
                 {
-                    info.m_stage.m_flags = vk::PipelineShaderStageCreateFlagBits::eRequireFullSubgroups;
+                    info.m_stage.m_flags =
+                        vk::PipelineShaderStageCreateFlagBits::eRequireFullSubgroups;
                     info.m_requiredSubgroupSize = FastSubgroupSize;
                 }
                 variant.pipeline = m_device->CreateComputePipeline(info);
@@ -171,8 +179,8 @@ void VulkanMipmap::SetImage(VulkanImage* image)
         for (uint32_t src = 0; src + 1 < levels;)
         {
             const auto extent = LevelExtent(*image, src);
-            const uint32_t commonDivisibility = static_cast<uint32_t>(
-                std::countr_zero(extent.width | extent.height));
+            const uint32_t commonDivisibility =
+                static_cast<uint32_t>(std::countr_zero(extent.width | extent.height));
             const uint32_t remaining = levels - src - 1;
             // Like nvproPyramidDefaultFastDispatcher, require 4-aligned inputs and
             // enough factors of two on both axes for every fused level.
@@ -182,7 +190,8 @@ void VulkanMipmap::SetImage(VulkanImage* image)
                 const uint32_t texelsPerGroup = generated == MaxFastLevels ? 4096 : 1024;
                 const uint64_t area = uint64_t{extent.width} * extent.height;
                 const uint64_t groupsX = (area + texelsPerGroup - 1) / texelsPerGroup;
-                if (groupsX <= limits.maxComputeWorkGroupCount[0] && groupsX * FastWorkgroupSize <= (uint64_t{1} << 32))
+                if (groupsX <= limits.maxComputeWorkGroupCount[0] &&
+                    groupsX * FastWorkgroupSize <= (uint64_t{1} << 32))
                 {
                     preparePipeline(fastPipeline, true);
                     dispatches.push_back({{}, generated, static_cast<uint32_t>(groupsX), 1, true});
@@ -202,7 +211,8 @@ void VulkanMipmap::SetImage(VulkanImage* image)
             const uint32_t y = two ? DivideRoundUp(last.height, 8u) : last.height;
             if (x > limits.maxComputeWorkGroupCount[0] || y > limits.maxComputeWorkGroupCount[1])
             {
-                throw std::invalid_argument("VulkanMipmap dispatch exceeds device workgroup limits");
+                throw std::invalid_argument(
+                    "VulkanMipmap dispatch exceeds device workgroup limits");
             }
             preparePipeline(generalPipeline, false);
             dispatches.push_back({{}, two ? 2u : 1u, x, y, false});
@@ -211,7 +221,8 @@ void VulkanMipmap::SetImage(VulkanImage* image)
             src += dispatches.back().levelCount;
         }
         const auto count = static_cast<uint32_t>(dispatches.size());
-        const auto pool = m_device->CreateDescriptorPool(count, vk::DescriptorPoolSize{StorageImage, descriptorCount});
+        const auto pool = m_device->CreateDescriptorPool(
+            count, vk::DescriptorPoolSize{StorageImage, descriptorCount});
         auto sets = pool->Allocate(setLayouts);
         uint32_t src = 0;
         for (uint32_t i = 0; i < count; ++i)
@@ -227,8 +238,10 @@ void VulkanMipmap::SetImage(VulkanImage* image)
                 infos[level] = {{}, view->GetHandle(), General};
             }
             const std::array writes{
-                vk::WriteDescriptorSet{dispatch.set->GetHandle(), 0, 0, 1, StorageImage, infos.data()},
-                vk::WriteDescriptorSet{dispatch.set->GetHandle(), 1, 0, capacity, StorageImage, infos.data() + 1},
+                vk::WriteDescriptorSet{
+                    dispatch.set->GetHandle(), 0, 0, 1, StorageImage, infos.data()},
+                vk::WriteDescriptorSet{
+                    dispatch.set->GetHandle(), 1, 0, capacity, StorageImage, infos.data() + 1},
             };
             m_device->UpdateDescriptorSets(writes);
             src += dispatch.levelCount;
@@ -243,21 +256,25 @@ void VulkanMipmap::SetImage(VulkanImage* image)
     m_image = rad::Ref<VulkanImage>{image};
 }
 
-void VulkanMipmap::Execute(VulkanCommandBuffer* command, ImageState baseStateBefore,
-                           ImageState lowerStateBefore, ImageState stateAfter) const
+void VulkanMipmap::Execute(
+    VulkanCommandBuffer* command, ImageState baseStateBefore, ImageState lowerStateBefore,
+    ImageState stateAfter) const
 {
     if (!m_image || !command || command->GetDevice() != m_device.get())
     {
-        throw std::invalid_argument("VulkanMipmap requires an image and a command buffer on its device");
+        throw std::invalid_argument(
+            "VulkanMipmap requires an image and a command buffer on its device");
     }
     if (baseStateBefore.layout == vk::ImageLayout::eUndefined ||
         stateAfter.layout == vk::ImageLayout::eUndefined ||
         stateAfter.layout == vk::ImageLayout::ePreinitialized)
     {
-        throw std::invalid_argument("VulkanMipmap requires initialized base data and a valid final layout");
+        throw std::invalid_argument(
+            "VulkanMipmap requires initialized base data and a valid final layout");
     }
     if (!m_dispatches.empty() &&
-        !(m_device->GetQueueFamilyProperties(command->GetCommandPool()->GetQueueFamily()).queueFlags &
+        !(m_device->GetQueueFamilyProperties(command->GetCommandPool()->GetQueueFamily())
+              .queueFlags &
           vk::QueueFlagBits::eCompute))
     {
         throw std::invalid_argument("VulkanMipmap requires a compute-capable queue");
@@ -293,13 +310,16 @@ void VulkanMipmap::Execute(VulkanCommandBuffer* command, ImageState baseStateBef
             command->BindPipeline(vk::PipelineBindPoint::eCompute, boundPipeline);
         }
         const auto layout = variant.layout->GetHandle();
-        command->BindDescriptorSets(vk::PipelineBindPoint::eCompute, layout, 0, dispatch.set->GetHandle());
-        command->PushConstants(layout, vk::ShaderStageFlagBits::eCompute, 0,
-                               sizeof(dispatch.levelCount), &dispatch.levelCount);
+        command->BindDescriptorSets(
+            vk::PipelineBindPoint::eCompute, layout, 0, dispatch.set->GetHandle());
+        command->PushConstants(
+            layout, vk::ShaderStageFlagBits::eCompute, 0, sizeof(dispatch.levelCount),
+            &dispatch.levelCount);
         command->Dispatch(dispatch.groupsX, dispatch.groupsY, 1);
     }
-    transition(0, 1, {General, baseStateBefore.stage | ComputeStage, baseStateBefore.access | StorageRead},
-               stateAfter);
+    transition(
+        0, 1, {General, baseStateBefore.stage | ComputeStage, baseStateBefore.access | StorageRead},
+        stateAfter);
     transition(1, outputMipCount, {General, ComputeStage, StorageRead | StorageWrite}, stateAfter);
 }
 

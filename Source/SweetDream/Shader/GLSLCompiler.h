@@ -17,7 +17,7 @@
 namespace shaderc
 {
 class Compiler;
-}
+} // namespace shaderc
 
 namespace sd
 {

@@ -53,8 +53,10 @@ constexpr std::string_view usage =
                 return UsageError("--frames requires a single positive frame count");
             }
             const std::string_view value = argv[i];
-            const auto result = std::from_chars(value.data(), value.data() + value.size(), frameLimit);
-            if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || frameLimit == 0)
+            const auto result =
+                std::from_chars(value.data(), value.data() + value.size(), frameLimit);
+            if (result.ec != std::errc{} || result.ptr != value.data() + value.size() ||
+                frameLimit == 0)
             {
                 return UsageError("--frames requires a single positive frame count");
             }

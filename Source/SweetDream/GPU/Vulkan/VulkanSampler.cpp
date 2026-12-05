@@ -7,8 +7,8 @@
 namespace sd
 {
 
-VulkanSampler::VulkanSampler(rad::Ref<VulkanDevice> device,
-                             const vk::SamplerCreateInfo& createInfo) :
+VulkanSampler::VulkanSampler(
+    rad::Ref<VulkanDevice> device, const vk::SamplerCreateInfo& createInfo) :
     m_device(std::move(device))
 {
     if (!m_device)

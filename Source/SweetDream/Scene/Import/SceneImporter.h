@@ -22,8 +22,8 @@ public:
     // Successful imports are validated and have up-to-date world transforms.
     // Error messages describe the cause; callers add the path being imported when reporting it.
     [[nodiscard]] static SceneResult<rad::Ref<Scene>> Import(const rad::FilePath& path);
-    [[nodiscard]] static SceneResult<rad::Ref<Scene>> Import(const rad::FilePath& path,
-                                                            const Options& options);
+    [[nodiscard]] static SceneResult<rad::Ref<Scene>> Import(
+        const rad::FilePath& path, const Options& options);
 }; // class SceneImporter
 
 } // namespace sd

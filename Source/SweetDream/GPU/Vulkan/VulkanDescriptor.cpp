@@ -35,8 +35,8 @@ const vk::detail::DispatchLoaderDynamic& VulkanDescriptorSetLayout::GetDispatche
     return m_device->GetDispatcher();
 }
 
-VulkanDescriptorPool::VulkanDescriptorPool(rad::Ref<VulkanDevice> device,
-                                           const vk::DescriptorPoolCreateInfo& createInfo) :
+VulkanDescriptorPool::VulkanDescriptorPool(
+    rad::Ref<VulkanDevice> device, const vk::DescriptorPoolCreateInfo& createInfo) :
     m_device(std::move(device)),
     m_flags(createInfo.flags)
 {
@@ -92,8 +92,8 @@ void VulkanDescriptorPool::Reset(vk::DescriptorPoolResetFlags flags)
     m_device->GetHandle().resetDescriptorPool(m_handle, flags, GetDispatcher());
 }
 
-VulkanDescriptorSet::VulkanDescriptorSet(rad::Ref<VulkanDescriptorPool> pool,
-                                         vk::DescriptorSet handle) :
+VulkanDescriptorSet::VulkanDescriptorSet(
+    rad::Ref<VulkanDescriptorPool> pool, vk::DescriptorSet handle) :
     m_pool(std::move(pool)),
     m_handle(handle)
 {
@@ -111,8 +111,7 @@ VulkanDescriptorSet::~VulkanDescriptorSet()
 {
     if (m_handle)
     {
-        if (HasAnyBits(m_pool->GetFlags(),
-                       vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet))
+        if (HasAnyBits(m_pool->GetFlags(), vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet))
         {
             const vk::Result result = GetDevice()->GetHandle().freeDescriptorSets(
                 m_pool->GetHandle(), 1, &m_handle, GetDispatcher());
@@ -136,19 +135,16 @@ const vk::detail::DispatchLoaderDynamic& VulkanDescriptorSet::GetDispatcher() co
 }
 
 void VulkanDescriptorSet::WriteBuffer(
-    uint32_t binding, vk::DescriptorType descriptorType,
-    const VulkanBuffer* buffer, vk::DeviceSize offset, vk::DeviceSize range,
-    uint32_t arrayElement)
+    uint32_t binding, vk::DescriptorType descriptorType, const VulkanBuffer* buffer,
+    vk::DeviceSize offset, vk::DeviceSize range, uint32_t arrayElement)
 {
     if (buffer == nullptr)
     {
-        throw std::invalid_argument(
-            "Descriptor buffer write requires a valid VulkanBuffer");
+        throw std::invalid_argument("Descriptor buffer write requires a valid VulkanBuffer");
     }
     if (buffer->GetDevice() != GetDevice())
     {
-        throw std::invalid_argument(
-            "Descriptor buffer belongs to a different VulkanDevice");
+        throw std::invalid_argument("Descriptor buffer belongs to a different VulkanDevice");
     }
     vk::BufferUsageFlagBits requiredUsage;
     switch (descriptorType)
@@ -162,24 +158,19 @@ void VulkanDescriptorSet::WriteBuffer(
         requiredUsage = vk::BufferUsageFlagBits::eStorageBuffer;
         break;
     default:
-        throw std::invalid_argument(
-            "Descriptor type does not accept buffer descriptor info");
+        throw std::invalid_argument("Descriptor type does not accept buffer descriptor info");
     }
     if (HasNoBits(buffer->GetUsage(), requiredUsage))
     {
-        throw std::invalid_argument(
-            "Buffer usage is incompatible with the descriptor type");
+        throw std::invalid_argument("Buffer usage is incompatible with the descriptor type");
     }
     if (offset >= buffer->GetSize())
     {
-        throw std::out_of_range(
-            "Descriptor buffer offset exceeds the buffer size");
+        throw std::out_of_range("Descriptor buffer offset exceeds the buffer size");
     }
-    if (range != vk::WholeSize &&
-        (range == 0 || range > buffer->GetSize() - offset))
+    if (range != vk::WholeSize && (range == 0 || range > buffer->GetSize() - offset))
     {
-        throw std::out_of_range(
-            "Descriptor buffer range exceeds the buffer size");
+        throw std::out_of_range("Descriptor buffer range exceeds the buffer size");
     }
 
     const vk::DescriptorBufferInfo bufferInfo{buffer->GetHandle(), offset, range};

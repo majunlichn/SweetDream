@@ -9,9 +9,9 @@
 namespace sd
 {
 
-VulkanCommandPool::VulkanCommandPool(rad::Ref<VulkanDevice> device,
-                                     VulkanQueueFamily queueFamily,
-                                     vk::CommandPoolCreateFlags flags) :
+VulkanCommandPool::VulkanCommandPool(
+    rad::Ref<VulkanDevice> device, VulkanQueueFamily queueFamily,
+    vk::CommandPoolCreateFlags flags) :
     m_device(std::move(device)),
     m_queueFamily(queueFamily)
 {
@@ -27,8 +27,8 @@ VulkanCommandPool::VulkanCommandPool(rad::Ref<VulkanDevice> device,
     vk::CommandPoolCreateInfo commandPoolCreateInfo;
     commandPoolCreateInfo.flags = flags;
     commandPoolCreateInfo.queueFamilyIndex = m_device->GetQueueFamilyIndex(m_queueFamily);
-    m_handle = m_device->GetHandle().createCommandPool(commandPoolCreateInfo, nullptr,
-                                                        GetDispatcher());
+    m_handle =
+        m_device->GetHandle().createCommandPool(commandPoolCreateInfo, nullptr, GetDispatcher());
 }
 
 VulkanCommandPool::~VulkanCommandPool()
@@ -84,16 +84,14 @@ std::vector<rad::Ref<VulkanCommandBuffer>> VulkanCommandPool::AllocateCommandBuf
     return commandBuffers;
 }
 
-rad::Ref<VulkanCommandBuffer> VulkanCommandPool::AllocateCommandBuffer(
-    vk::CommandBufferLevel level)
+rad::Ref<VulkanCommandBuffer> VulkanCommandPool::AllocateCommandBuffer(vk::CommandBufferLevel level)
 {
-    std::vector<rad::Ref<VulkanCommandBuffer>> commandBuffers =
-        AllocateCommandBuffers(level, 1);
+    std::vector<rad::Ref<VulkanCommandBuffer>> commandBuffers = AllocateCommandBuffers(level, 1);
     return std::move(commandBuffers.front());
 }
 
-VulkanCommandBuffer::VulkanCommandBuffer(rad::Ref<VulkanCommandPool> cmdPool,
-                                         vk::CommandBuffer cmdBufferHandle) :
+VulkanCommandBuffer::VulkanCommandBuffer(
+    rad::Ref<VulkanCommandPool> cmdPool, vk::CommandBuffer cmdBufferHandle) :
     m_cmdPool(std::move(cmdPool)),
     m_handle(cmdBufferHandle)
 {
@@ -111,8 +109,8 @@ VulkanCommandBuffer::~VulkanCommandBuffer()
 {
     if (m_handle)
     {
-        GetDevice()->GetHandle().freeCommandBuffers(m_cmdPool->GetHandle(), 1, &m_handle,
-                                                    GetDispatcher());
+        GetDevice()->GetHandle().freeCommandBuffers(
+            m_cmdPool->GetHandle(), 1, &m_handle, GetDispatcher());
         m_handle = nullptr;
     }
 }
@@ -123,8 +121,7 @@ const vk::detail::DispatchLoaderDynamic& VulkanCommandBuffer::GetDispatcher() co
 }
 
 void VulkanCommandBuffer::Begin(
-    vk::CommandBufferUsageFlags flags,
-    const vk::CommandBufferInheritanceInfo* pInheritanceInfo)
+    vk::CommandBufferUsageFlags flags, const vk::CommandBufferInheritanceInfo* pInheritanceInfo)
 {
     vk::CommandBufferBeginInfo beginInfo;
     beginInfo.flags = flags;
@@ -142,23 +139,23 @@ void VulkanCommandBuffer::Reset(vk::CommandBufferResetFlags flags)
     m_handle.reset(flags, GetDispatcher());
 }
 
-void VulkanCommandBuffer::BindPipeline(vk::PipelineBindPoint pipelineBindPoint,
-                                       vk::Pipeline pipeline)
+void VulkanCommandBuffer::BindPipeline(
+    vk::PipelineBindPoint pipelineBindPoint, vk::Pipeline pipeline)
 {
     m_handle.bindPipeline(pipelineBindPoint, pipeline, GetDispatcher());
 }
 
 void VulkanCommandBuffer::BindDescriptorSets(
-    vk::PipelineBindPoint pipelineBindPoint, vk::PipelineLayout layout,
-    uint32_t firstSet, vk::ArrayProxy<const vk::DescriptorSet> descriptorSets,
+    vk::PipelineBindPoint pipelineBindPoint, vk::PipelineLayout layout, uint32_t firstSet,
+    vk::ArrayProxy<const vk::DescriptorSet> descriptorSets,
     vk::ArrayProxy<const uint32_t> dynamicOffsets)
 {
-    m_handle.bindDescriptorSets(pipelineBindPoint, layout, firstSet, descriptorSets,
-                                dynamicOffsets, GetDispatcher());
+    m_handle.bindDescriptorSets(
+        pipelineBindPoint, layout, firstSet, descriptorSets, dynamicOffsets, GetDispatcher());
 }
 
-void VulkanCommandBuffer::BindIndexBuffer(vk::Buffer buffer, vk::DeviceSize offset,
-                                          vk::IndexType indexType)
+void VulkanCommandBuffer::BindIndexBuffer(
+    vk::Buffer buffer, vk::DeviceSize offset, vk::IndexType indexType)
 {
     m_handle.bindIndexBuffer(buffer, offset, indexType, GetDispatcher());
 }
@@ -190,12 +187,11 @@ void VulkanCommandBuffer::SetLineWidth(float lineWidth)
 void VulkanCommandBuffer::SetDepthBias(
     float depthBiasConstantFactor, float depthBiasClamp, float depthBiasSlopeFactor)
 {
-    m_handle.setDepthBias(depthBiasConstantFactor, depthBiasClamp,
-                          depthBiasSlopeFactor, GetDispatcher());
+    m_handle.setDepthBias(
+        depthBiasConstantFactor, depthBiasClamp, depthBiasSlopeFactor, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetBlendConstants(
-    const std::array<float, 4>& blendConstants)
+void VulkanCommandBuffer::SetBlendConstants(const std::array<float, 4>& blendConstants)
 {
     m_handle.setBlendConstants(blendConstants.data(), GetDispatcher());
 }
@@ -205,37 +201,33 @@ void VulkanCommandBuffer::SetDepthBounds(float minDepthBounds, float maxDepthBou
     m_handle.setDepthBounds(minDepthBounds, maxDepthBounds, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetStencilCompareMask(vk::StencilFaceFlags faceMask,
-                                                uint32_t compareMask)
+void VulkanCommandBuffer::SetStencilCompareMask(vk::StencilFaceFlags faceMask, uint32_t compareMask)
 {
     m_handle.setStencilCompareMask(faceMask, compareMask, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetStencilWriteMask(vk::StencilFaceFlags faceMask,
-                                              uint32_t writeMask)
+void VulkanCommandBuffer::SetStencilWriteMask(vk::StencilFaceFlags faceMask, uint32_t writeMask)
 {
     m_handle.setStencilWriteMask(faceMask, writeMask, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetStencilReference(vk::StencilFaceFlags faceMask,
-                                              uint32_t reference)
+void VulkanCommandBuffer::SetStencilReference(vk::StencilFaceFlags faceMask, uint32_t reference)
 {
     m_handle.setStencilReference(faceMask, reference, GetDispatcher());
 }
 
-void VulkanCommandBuffer::Draw(uint32_t vertexCount, uint32_t instanceCount,
-                               uint32_t firstVertex, uint32_t firstInstance)
+void VulkanCommandBuffer::Draw(
+    uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
 {
-    m_handle.draw(vertexCount, instanceCount, firstVertex, firstInstance,
-                  GetDispatcher());
+    m_handle.draw(vertexCount, instanceCount, firstVertex, firstInstance, GetDispatcher());
 }
 
 void VulkanCommandBuffer::DrawIndexed(
-    uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
-    int32_t vertexOffset, uint32_t firstInstance)
+    uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
+    uint32_t firstInstance)
 {
-    m_handle.drawIndexed(indexCount, instanceCount, firstIndex, vertexOffset,
-                         firstInstance, GetDispatcher());
+    m_handle.drawIndexed(
+        indexCount, instanceCount, firstIndex, vertexOffset, firstInstance, GetDispatcher());
 }
 
 void VulkanCommandBuffer::DrawIndirect(
@@ -250,21 +242,18 @@ void VulkanCommandBuffer::DrawIndexedIndirect(
     m_handle.drawIndexedIndirect(buffer, offset, drawCount, stride, GetDispatcher());
 }
 
-void VulkanCommandBuffer::Dispatch(uint32_t groupCountX, uint32_t groupCountY,
-                                   uint32_t groupCountZ)
+void VulkanCommandBuffer::Dispatch(uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
 {
     m_handle.dispatch(groupCountX, groupCountY, groupCountZ, GetDispatcher());
 }
 
-void VulkanCommandBuffer::DispatchIndirect(vk::Buffer buffer,
-                                           vk::DeviceSize offset)
+void VulkanCommandBuffer::DispatchIndirect(vk::Buffer buffer, vk::DeviceSize offset)
 {
     m_handle.dispatchIndirect(buffer, offset, GetDispatcher());
 }
 
 void VulkanCommandBuffer::CopyBuffer(
-    vk::Buffer srcBuffer, vk::Buffer dstBuffer,
-    vk::ArrayProxy<const vk::BufferCopy> regions)
+    vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::ArrayProxy<const vk::BufferCopy> regions)
 {
     m_handle.copyBuffer(srcBuffer, dstBuffer, regions, GetDispatcher());
 }
@@ -273,64 +262,56 @@ void VulkanCommandBuffer::CopyImage(
     vk::Image srcImage, vk::ImageLayout srcImageLayout, vk::Image dstImage,
     vk::ImageLayout dstImageLayout, vk::ArrayProxy<const vk::ImageCopy> regions)
 {
-    m_handle.copyImage(srcImage, srcImageLayout, dstImage, dstImageLayout, regions,
-                       GetDispatcher());
+    m_handle.copyImage(
+        srcImage, srcImageLayout, dstImage, dstImageLayout, regions, GetDispatcher());
 }
 
 void VulkanCommandBuffer::BlitImage(
     vk::Image srcImage, vk::ImageLayout srcImageLayout, vk::Image dstImage,
-    vk::ImageLayout dstImageLayout, vk::ArrayProxy<const vk::ImageBlit> regions,
-    vk::Filter filter)
+    vk::ImageLayout dstImageLayout, vk::ArrayProxy<const vk::ImageBlit> regions, vk::Filter filter)
 {
-    m_handle.blitImage(srcImage, srcImageLayout, dstImage, dstImageLayout, regions,
-                       filter, GetDispatcher());
+    m_handle.blitImage(
+        srcImage, srcImageLayout, dstImage, dstImageLayout, regions, filter, GetDispatcher());
 }
 
 void VulkanCommandBuffer::CopyBufferToImage(
     vk::Buffer srcBuffer, vk::Image dstImage, vk::ImageLayout dstImageLayout,
     vk::ArrayProxy<const vk::BufferImageCopy> regions)
 {
-    m_handle.copyBufferToImage(srcBuffer, dstImage, dstImageLayout, regions,
-                               GetDispatcher());
+    m_handle.copyBufferToImage(srcBuffer, dstImage, dstImageLayout, regions, GetDispatcher());
 }
 
 void VulkanCommandBuffer::CopyImageToBuffer(
     vk::Image srcImage, vk::ImageLayout srcImageLayout, vk::Buffer dstBuffer,
     vk::ArrayProxy<const vk::BufferImageCopy> regions)
 {
-    m_handle.copyImageToBuffer(srcImage, srcImageLayout, dstBuffer, regions,
-                               GetDispatcher());
+    m_handle.copyImageToBuffer(srcImage, srcImageLayout, dstBuffer, regions, GetDispatcher());
 }
 
 void VulkanCommandBuffer::UpdateBuffer(
-    vk::Buffer dstBuffer, vk::DeviceSize dstOffset, vk::DeviceSize dataSize,
-    const void* data)
+    vk::Buffer dstBuffer, vk::DeviceSize dstOffset, vk::DeviceSize dataSize, const void* data)
 {
     m_handle.updateBuffer(dstBuffer, dstOffset, dataSize, data, GetDispatcher());
 }
 
-void VulkanCommandBuffer::FillBuffer(vk::Buffer dstBuffer,
-                                     vk::DeviceSize dstOffset,
-                                     vk::DeviceSize size, uint32_t data)
+void VulkanCommandBuffer::FillBuffer(
+    vk::Buffer dstBuffer, vk::DeviceSize dstOffset, vk::DeviceSize size, uint32_t data)
 {
     m_handle.fillBuffer(dstBuffer, dstOffset, size, data, GetDispatcher());
 }
 
 void VulkanCommandBuffer::ClearColorImage(
-    vk::Image image, vk::ImageLayout imageLayout,
-    const vk::ClearColorValue& color,
+    vk::Image image, vk::ImageLayout imageLayout, const vk::ClearColorValue& color,
     vk::ArrayProxy<const vk::ImageSubresourceRange> ranges)
 {
     m_handle.clearColorImage(image, imageLayout, color, ranges, GetDispatcher());
 }
 
 void VulkanCommandBuffer::ClearDepthStencilImage(
-    vk::Image image, vk::ImageLayout imageLayout,
-    const vk::ClearDepthStencilValue& depthStencil,
+    vk::Image image, vk::ImageLayout imageLayout, const vk::ClearDepthStencilValue& depthStencil,
     vk::ArrayProxy<const vk::ImageSubresourceRange> ranges)
 {
-    m_handle.clearDepthStencilImage(image, imageLayout, depthStencil, ranges,
-                                    GetDispatcher());
+    m_handle.clearDepthStencilImage(image, imageLayout, depthStencil, ranges, GetDispatcher());
 }
 
 void VulkanCommandBuffer::ClearAttachments(
@@ -342,50 +323,46 @@ void VulkanCommandBuffer::ClearAttachments(
 
 void VulkanCommandBuffer::ResolveImage(
     vk::Image srcImage, vk::ImageLayout srcImageLayout, vk::Image dstImage,
-    vk::ImageLayout dstImageLayout,
-    vk::ArrayProxy<const vk::ImageResolve> regions)
+    vk::ImageLayout dstImageLayout, vk::ArrayProxy<const vk::ImageResolve> regions)
 {
-    m_handle.resolveImage(srcImage, srcImageLayout, dstImage, dstImageLayout,
-                          regions, GetDispatcher());
+    m_handle.resolveImage(
+        srcImage, srcImageLayout, dstImage, dstImageLayout, regions, GetDispatcher());
 }
 
 void VulkanCommandBuffer::PipelineBarrier(
     vk::PipelineStageFlags srcStageMask, vk::PipelineStageFlags dstStageMask,
-    vk::DependencyFlags dependencyFlags,
-    vk::ArrayProxy<const vk::MemoryBarrier> memoryBarriers,
+    vk::DependencyFlags dependencyFlags, vk::ArrayProxy<const vk::MemoryBarrier> memoryBarriers,
     vk::ArrayProxy<const vk::BufferMemoryBarrier> bufferMemoryBarriers,
     vk::ArrayProxy<const vk::ImageMemoryBarrier> imageMemoryBarriers)
 {
-    m_handle.pipelineBarrier(srcStageMask, dstStageMask, dependencyFlags,
-                             memoryBarriers, bufferMemoryBarriers,
-                             imageMemoryBarriers, GetDispatcher());
+    m_handle.pipelineBarrier(
+        srcStageMask, dstStageMask, dependencyFlags, memoryBarriers, bufferMemoryBarriers,
+        imageMemoryBarriers, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetEvent(vk::Event event,
-                                   vk::PipelineStageFlags stageMask)
+void VulkanCommandBuffer::SetEvent(vk::Event event, vk::PipelineStageFlags stageMask)
 {
     m_handle.setEvent(event, stageMask, GetDispatcher());
 }
 
-void VulkanCommandBuffer::ResetEvent(vk::Event event,
-                                     vk::PipelineStageFlags stageMask)
+void VulkanCommandBuffer::ResetEvent(vk::Event event, vk::PipelineStageFlags stageMask)
 {
     m_handle.resetEvent(event, stageMask, GetDispatcher());
 }
 
 void VulkanCommandBuffer::WaitEvents(
-    vk::ArrayProxy<const vk::Event> events,
-    vk::PipelineStageFlags srcStageMask, vk::PipelineStageFlags dstStageMask,
-    vk::ArrayProxy<const vk::MemoryBarrier> memoryBarriers,
+    vk::ArrayProxy<const vk::Event> events, vk::PipelineStageFlags srcStageMask,
+    vk::PipelineStageFlags dstStageMask, vk::ArrayProxy<const vk::MemoryBarrier> memoryBarriers,
     vk::ArrayProxy<const vk::BufferMemoryBarrier> bufferMemoryBarriers,
     vk::ArrayProxy<const vk::ImageMemoryBarrier> imageMemoryBarriers)
 {
-    m_handle.waitEvents(events, srcStageMask, dstStageMask, memoryBarriers,
-                        bufferMemoryBarriers, imageMemoryBarriers, GetDispatcher());
+    m_handle.waitEvents(
+        events, srcStageMask, dstStageMask, memoryBarriers, bufferMemoryBarriers,
+        imageMemoryBarriers, GetDispatcher());
 }
 
-void VulkanCommandBuffer::BeginQuery(vk::QueryPool queryPool, uint32_t query,
-                                     vk::QueryControlFlags flags)
+void VulkanCommandBuffer::BeginQuery(
+    vk::QueryPool queryPool, uint32_t query, vk::QueryControlFlags flags)
 {
     m_handle.beginQuery(queryPool, query, flags, GetDispatcher());
 }
@@ -395,27 +372,24 @@ void VulkanCommandBuffer::EndQuery(vk::QueryPool queryPool, uint32_t query)
     m_handle.endQuery(queryPool, query, GetDispatcher());
 }
 
-void VulkanCommandBuffer::ResetQueryPool(vk::QueryPool queryPool,
-                                         uint32_t firstQuery,
-                                         uint32_t queryCount)
+void VulkanCommandBuffer::ResetQueryPool(
+    vk::QueryPool queryPool, uint32_t firstQuery, uint32_t queryCount)
 {
     m_handle.resetQueryPool(queryPool, firstQuery, queryCount, GetDispatcher());
 }
 
-void VulkanCommandBuffer::WriteTimestamp(vk::PipelineStageFlagBits pipelineStage,
-                                         vk::QueryPool queryPool,
-                                         uint32_t query)
+void VulkanCommandBuffer::WriteTimestamp(
+    vk::PipelineStageFlagBits pipelineStage, vk::QueryPool queryPool, uint32_t query)
 {
     m_handle.writeTimestamp(pipelineStage, queryPool, query, GetDispatcher());
 }
 
 void VulkanCommandBuffer::CopyQueryPoolResults(
-    vk::QueryPool queryPool, uint32_t firstQuery, uint32_t queryCount,
-    vk::Buffer dstBuffer, vk::DeviceSize dstOffset, vk::DeviceSize stride,
-    vk::QueryResultFlags flags)
+    vk::QueryPool queryPool, uint32_t firstQuery, uint32_t queryCount, vk::Buffer dstBuffer,
+    vk::DeviceSize dstOffset, vk::DeviceSize stride, vk::QueryResultFlags flags)
 {
-    m_handle.copyQueryPoolResults(queryPool, firstQuery, queryCount, dstBuffer,
-                                  dstOffset, stride, flags, GetDispatcher());
+    m_handle.copyQueryPoolResults(
+        queryPool, firstQuery, queryCount, dstBuffer, dstOffset, stride, flags, GetDispatcher());
 }
 
 void VulkanCommandBuffer::BeginRenderPass(
@@ -435,15 +409,13 @@ void VulkanCommandBuffer::EndRenderPass()
 }
 
 void VulkanCommandBuffer::PushConstants(
-    vk::PipelineLayout layout, vk::ShaderStageFlags stageFlags, uint32_t offset,
-    uint32_t size, const void* values)
+    vk::PipelineLayout layout, vk::ShaderStageFlags stageFlags, uint32_t offset, uint32_t size,
+    const void* values)
 {
-    m_handle.pushConstants(layout, stageFlags, offset, size, values,
-                           GetDispatcher());
+    m_handle.pushConstants(layout, stageFlags, offset, size, values, GetDispatcher());
 }
 
-void VulkanCommandBuffer::ExecuteCommands(
-    vk::ArrayProxy<const vk::CommandBuffer> commandBuffers)
+void VulkanCommandBuffer::ExecuteCommands(vk::ArrayProxy<const vk::CommandBuffer> commandBuffers)
 {
     m_handle.executeCommands(commandBuffers, GetDispatcher());
 }
@@ -454,65 +426,58 @@ void VulkanCommandBuffer::SetDeviceMask(uint32_t deviceMask)
 }
 
 void VulkanCommandBuffer::DispatchBase(
-    uint32_t baseGroupX, uint32_t baseGroupY, uint32_t baseGroupZ,
-    uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
+    uint32_t baseGroupX, uint32_t baseGroupY, uint32_t baseGroupZ, uint32_t groupCountX,
+    uint32_t groupCountY, uint32_t groupCountZ)
 {
-    m_handle.dispatchBase(baseGroupX, baseGroupY, baseGroupZ, groupCountX,
-                          groupCountY, groupCountZ, GetDispatcher());
+    m_handle.dispatchBase(
+        baseGroupX, baseGroupY, baseGroupZ, groupCountX, groupCountY, groupCountZ, GetDispatcher());
 }
 
 void VulkanCommandBuffer::DrawIndirectCount(
     vk::Buffer buffer, vk::DeviceSize offset, vk::Buffer countBuffer,
     vk::DeviceSize countBufferOffset, uint32_t maxDrawCount, uint32_t stride)
 {
-    m_handle.drawIndirectCount(buffer, offset, countBuffer, countBufferOffset,
-                               maxDrawCount, stride, GetDispatcher());
+    m_handle.drawIndirectCount(
+        buffer, offset, countBuffer, countBufferOffset, maxDrawCount, stride, GetDispatcher());
 }
 
 void VulkanCommandBuffer::DrawIndexedIndirectCount(
     vk::Buffer buffer, vk::DeviceSize offset, vk::Buffer countBuffer,
     vk::DeviceSize countBufferOffset, uint32_t maxDrawCount, uint32_t stride)
 {
-    m_handle.drawIndexedIndirectCount(buffer, offset, countBuffer,
-                                      countBufferOffset, maxDrawCount, stride,
-                                      GetDispatcher());
+    m_handle.drawIndexedIndirectCount(
+        buffer, offset, countBuffer, countBufferOffset, maxDrawCount, stride, GetDispatcher());
 }
 
 void VulkanCommandBuffer::BeginRenderPass2(
-    const vk::RenderPassBeginInfo& renderPassBegin,
-    const vk::SubpassBeginInfo& subpassBeginInfo)
+    const vk::RenderPassBeginInfo& renderPassBegin, const vk::SubpassBeginInfo& subpassBeginInfo)
 {
     m_handle.beginRenderPass2(renderPassBegin, subpassBeginInfo, GetDispatcher());
 }
 
 void VulkanCommandBuffer::NextSubpass2(
-    const vk::SubpassBeginInfo& subpassBeginInfo,
-    const vk::SubpassEndInfo& subpassEndInfo)
+    const vk::SubpassBeginInfo& subpassBeginInfo, const vk::SubpassEndInfo& subpassEndInfo)
 {
     m_handle.nextSubpass2(subpassBeginInfo, subpassEndInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::EndRenderPass2(
-    const vk::SubpassEndInfo& subpassEndInfo)
+void VulkanCommandBuffer::EndRenderPass2(const vk::SubpassEndInfo& subpassEndInfo)
 {
     m_handle.endRenderPass2(subpassEndInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::PipelineBarrier2(
-    const vk::DependencyInfo& dependencyInfo)
+void VulkanCommandBuffer::PipelineBarrier2(const vk::DependencyInfo& dependencyInfo)
 {
     m_handle.pipelineBarrier2(dependencyInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::WriteTimestamp2(vk::PipelineStageFlags2 stage,
-                                          vk::QueryPool queryPool,
-                                          uint32_t query)
+void VulkanCommandBuffer::WriteTimestamp2(
+    vk::PipelineStageFlags2 stage, vk::QueryPool queryPool, uint32_t query)
 {
     m_handle.writeTimestamp2(stage, queryPool, query, GetDispatcher());
 }
 
-void VulkanCommandBuffer::CopyBuffer2(
-    const vk::CopyBufferInfo2& copyBufferInfo)
+void VulkanCommandBuffer::CopyBuffer2(const vk::CopyBufferInfo2& copyBufferInfo)
 {
     m_handle.copyBuffer2(copyBufferInfo, GetDispatcher());
 }
@@ -539,20 +504,17 @@ void VulkanCommandBuffer::BlitImage2(const vk::BlitImageInfo2& blitImageInfo)
     m_handle.blitImage2(blitImageInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::ResolveImage2(
-    const vk::ResolveImageInfo2& resolveImageInfo)
+void VulkanCommandBuffer::ResolveImage2(const vk::ResolveImageInfo2& resolveImageInfo)
 {
     m_handle.resolveImage2(resolveImageInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetEvent2(
-    vk::Event event, const vk::DependencyInfo& dependencyInfo)
+void VulkanCommandBuffer::SetEvent2(vk::Event event, const vk::DependencyInfo& dependencyInfo)
 {
     m_handle.setEvent2(event, dependencyInfo, GetDispatcher());
 }
 
-void VulkanCommandBuffer::ResetEvent2(vk::Event event,
-                                      vk::PipelineStageFlags2 stageMask)
+void VulkanCommandBuffer::ResetEvent2(vk::Event event, vk::PipelineStageFlags2 stageMask)
 {
     m_handle.resetEvent2(event, stageMask, GetDispatcher());
 }
@@ -572,12 +534,10 @@ void VulkanCommandBuffer::BeginRendering(const vk::RenderingInfo& renderingInfo)
 void VulkanCommandBuffer::BeginRendering(
     rad::Span<const VulkanRenderingAttachmentInfo> colorAttachments,
     const VulkanRenderingAttachmentInfo* depthAttachment,
-    const VulkanRenderingAttachmentInfo* stencilAttachment,
-    const vk::Rect2D* renderArea, uint32_t layerCount, uint32_t viewMask,
-    vk::RenderingFlags flags)
+    const VulkanRenderingAttachmentInfo* stencilAttachment, const vk::Rect2D* renderArea,
+    uint32_t layerCount, uint32_t viewMask, vk::RenderingFlags flags)
 {
-    const auto makeAttachment =
-        [](const VulkanRenderingAttachmentInfo& source)
+    const auto makeAttachment = [](const VulkanRenderingAttachmentInfo& source)
     {
         vk::RenderingAttachmentInfo attachment;
         attachment.imageView =
@@ -648,8 +608,7 @@ void VulkanCommandBuffer::BeginRendering(
         }
 
         vk::Extent3D extent = extentView->GetImage()->GetExtent();
-        uint32_t mipLevel =
-            extentView->GetSubresourceRange().baseMipLevel;
+        uint32_t mipLevel = extentView->GetSubresourceRange().baseMipLevel;
         while (mipLevel-- > 0)
         {
             extent.width = extent.width > 1 ? extent.width / 2 : 1;
@@ -663,8 +622,7 @@ void VulkanCommandBuffer::BeginRendering(
     renderingInfo.renderArea = resolvedRenderArea;
     renderingInfo.layerCount = layerCount;
     renderingInfo.viewMask = viewMask;
-    renderingInfo.colorAttachmentCount =
-        static_cast<uint32_t>(nativeColorAttachments.size());
+    renderingInfo.colorAttachmentCount = static_cast<uint32_t>(nativeColorAttachments.size());
     renderingInfo.pColorAttachments = nativeColorAttachments.data();
     renderingInfo.pDepthAttachment = nativeDepthAttachmentPtr;
     renderingInfo.pStencilAttachment = nativeStencilAttachmentPtr;
@@ -686,32 +644,27 @@ void VulkanCommandBuffer::SetFrontFace(vk::FrontFace frontFace)
     m_handle.setFrontFace(frontFace, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetPrimitiveTopology(
-    vk::PrimitiveTopology primitiveTopology)
+void VulkanCommandBuffer::SetPrimitiveTopology(vk::PrimitiveTopology primitiveTopology)
 {
     m_handle.setPrimitiveTopology(primitiveTopology, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetViewportWithCount(
-    vk::ArrayProxy<const vk::Viewport> viewports)
+void VulkanCommandBuffer::SetViewportWithCount(vk::ArrayProxy<const vk::Viewport> viewports)
 {
     m_handle.setViewportWithCount(viewports, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetScissorWithCount(
-    vk::ArrayProxy<const vk::Rect2D> scissors)
+void VulkanCommandBuffer::SetScissorWithCount(vk::ArrayProxy<const vk::Rect2D> scissors)
 {
     m_handle.setScissorWithCount(scissors, GetDispatcher());
 }
 
 void VulkanCommandBuffer::BindVertexBuffers2(
     uint32_t firstBinding, vk::ArrayProxy<const vk::Buffer> buffers,
-    vk::ArrayProxy<const vk::DeviceSize> offsets,
-    vk::ArrayProxy<const vk::DeviceSize> sizes,
+    vk::ArrayProxy<const vk::DeviceSize> offsets, vk::ArrayProxy<const vk::DeviceSize> sizes,
     vk::ArrayProxy<const vk::DeviceSize> strides)
 {
-    m_handle.bindVertexBuffers2(firstBinding, buffers, offsets, sizes, strides,
-                                GetDispatcher());
+    m_handle.bindVertexBuffers2(firstBinding, buffers, offsets, sizes, strides, GetDispatcher());
 }
 
 void VulkanCommandBuffer::SetDepthTestEnable(vk::Bool32 depthTestEnable)
@@ -729,8 +682,7 @@ void VulkanCommandBuffer::SetDepthCompareOp(vk::CompareOp depthCompareOp)
     m_handle.setDepthCompareOp(depthCompareOp, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetDepthBoundsTestEnable(
-    vk::Bool32 depthBoundsTestEnable)
+void VulkanCommandBuffer::SetDepthBoundsTestEnable(vk::Bool32 depthBoundsTestEnable)
 {
     m_handle.setDepthBoundsTestEnable(depthBoundsTestEnable, GetDispatcher());
 }
@@ -744,12 +696,10 @@ void VulkanCommandBuffer::SetStencilOp(
     vk::StencilFaceFlags faceMask, vk::StencilOp failOp, vk::StencilOp passOp,
     vk::StencilOp depthFailOp, vk::CompareOp compareOp)
 {
-    m_handle.setStencilOp(faceMask, failOp, passOp, depthFailOp, compareOp,
-                          GetDispatcher());
+    m_handle.setStencilOp(faceMask, failOp, passOp, depthFailOp, compareOp, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetRasterizerDiscardEnable(
-    vk::Bool32 rasterizerDiscardEnable)
+void VulkanCommandBuffer::SetRasterizerDiscardEnable(vk::Bool32 rasterizerDiscardEnable)
 {
     m_handle.setRasterizerDiscardEnable(rasterizerDiscardEnable, GetDispatcher());
 }
@@ -759,8 +709,7 @@ void VulkanCommandBuffer::SetDepthBiasEnable(vk::Bool32 depthBiasEnable)
     m_handle.setDepthBiasEnable(depthBiasEnable, GetDispatcher());
 }
 
-void VulkanCommandBuffer::SetPrimitiveRestartEnable(
-    vk::Bool32 primitiveRestartEnable)
+void VulkanCommandBuffer::SetPrimitiveRestartEnable(vk::Bool32 primitiveRestartEnable)
 {
     m_handle.setPrimitiveRestartEnable(primitiveRestartEnable, GetDispatcher());
 }
@@ -808,10 +757,9 @@ void VulkanCommandBuffer::MemoryBarrier(
 }
 
 void VulkanCommandBuffer::BufferMemoryBarrier(
-    vk::Buffer buffer, vk::PipelineStageFlags2 srcStageMask,
-    vk::AccessFlags2 srcAccessMask, vk::PipelineStageFlags2 dstStageMask,
-    vk::AccessFlags2 dstAccessMask, vk::DeviceSize offset, vk::DeviceSize size,
-    uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex,
+    vk::Buffer buffer, vk::PipelineStageFlags2 srcStageMask, vk::AccessFlags2 srcAccessMask,
+    vk::PipelineStageFlags2 dstStageMask, vk::AccessFlags2 dstAccessMask, vk::DeviceSize offset,
+    vk::DeviceSize size, uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex,
     vk::DependencyFlags dependencyFlags)
 {
     vk::BufferMemoryBarrier2 bufferMemoryBarrier;
@@ -828,12 +776,10 @@ void VulkanCommandBuffer::BufferMemoryBarrier(
 }
 
 void VulkanCommandBuffer::ImageMemoryBarrier(
-    vk::Image image, const vk::ImageSubresourceRange& subresourceRange,
-    vk::ImageLayout oldLayout, vk::ImageLayout newLayout,
-    vk::PipelineStageFlags2 srcStageMask, vk::AccessFlags2 srcAccessMask,
+    vk::Image image, const vk::ImageSubresourceRange& subresourceRange, vk::ImageLayout oldLayout,
+    vk::ImageLayout newLayout, vk::PipelineStageFlags2 srcStageMask, vk::AccessFlags2 srcAccessMask,
     vk::PipelineStageFlags2 dstStageMask, vk::AccessFlags2 dstAccessMask,
-    uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex,
-    vk::DependencyFlags dependencyFlags)
+    uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex, vk::DependencyFlags dependencyFlags)
 {
     vk::ImageMemoryBarrier2 imageMemoryBarrier;
     imageMemoryBarrier.srcStageMask = srcStageMask;

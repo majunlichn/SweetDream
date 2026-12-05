@@ -29,29 +29,31 @@
 namespace
 {
 
-constexpr sd::VulkanImageState ColorAttachment{vk::ImageLayout::eColorAttachmentOptimal,
-                                                vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-                                                vk::AccessFlagBits2::eColorAttachmentWrite};
+constexpr sd::VulkanImageState ColorAttachment{
+    vk::ImageLayout::eColorAttachmentOptimal, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+    vk::AccessFlagBits2::eColorAttachmentWrite};
 constexpr sd::VulkanImageState Present{vk::ImageLayout::ePresentSrcKHR};
 
 std::filesystem::path MakeScreenshotPath(const rad::FilePath& configPath, uint32_t frameIndex)
 {
     std::string effectName = rad::ToUtf8(configPath.stem());
     // The PNG writer takes a narrow filename; use a portable ASCII basename.
-    std::replace_if(effectName.begin(), effectName.end(),
-                    [](char c)
-                    {
-                        return !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-                                 (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '_');
-                    },
-                    '_');
+    std::replace_if(
+        effectName.begin(), effectName.end(),
+        [](char c)
+        {
+            return !(
+                (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                c == ' ' || c == '-' || c == '_');
+        },
+        '_');
     const std::filesystem::path directory{"Screenshots"};
     std::filesystem::create_directories(directory);
     return directory / std::format("{}_Frame{:06}.png", effectName, frameIndex);
 }
 
-void CheckGpuRequirements(vk::PhysicalDevice physicalDevice,
-                          const vk::detail::DispatchLoaderDynamic& dispatcher)
+void CheckGpuRequirements(
+    vk::PhysicalDevice physicalDevice, const vk::detail::DispatchLoaderDynamic& dispatcher)
 {
     const auto properties = physicalDevice.getProperties(dispatcher);
     if (properties.apiVersion < VK_API_VERSION_1_3)
@@ -71,9 +73,13 @@ void CheckGpuRequirements(vk::PhysicalDevice physicalDevice,
         throw std::runtime_error("Selected GPU does not support synchronization2");
     }
     const auto extensions = physicalDevice.enumerateDeviceExtensionProperties(nullptr, dispatcher);
-    if (std::none_of(extensions.begin(), extensions.end(), [](const auto& extension)
-                    { return std::string_view(extension.extensionName.data()) ==
-                             VK_KHR_SWAPCHAIN_EXTENSION_NAME; }))
+    if (std::none_of(
+            extensions.begin(), extensions.end(),
+            [](const auto& extension)
+            {
+                return std::string_view(extension.extensionName.data()) ==
+                       VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+            }))
     {
         throw std::runtime_error("Selected GPU does not support VK_KHR_swapchain");
     }
@@ -82,9 +88,12 @@ void CheckGpuRequirements(vk::PhysicalDevice physicalDevice,
 class ShaderToy final : public sd::Application
 {
 public:
-    ShaderToy(shadertoy::CommandLineOptions options, shadertoy::EffectConfig config,
-              shadertoy::CompiledShaders shaders) :
-        m_options(std::move(options)), m_config(std::move(config)), m_shaders(std::move(shaders))
+    ShaderToy(
+        shadertoy::CommandLineOptions options, shadertoy::EffectConfig config,
+        shadertoy::CompiledShaders shaders) :
+        m_options(std::move(options)),
+        m_config(std::move(config)),
+        m_shaders(std::move(shaders))
     {
     }
 
@@ -92,7 +101,8 @@ protected:
     bool OnInitialize() override
     {
         m_window = rad::Ref<sd::VulkanWindow>{new sd::VulkanWindow};
-        if (!m_window->Create("ShaderToy", m_options.width, m_options.height, SDL_WINDOW_RESIZABLE) ||
+        if (!m_window->Create(
+                "ShaderToy", m_options.width, m_options.height, SDL_WINDOW_RESIZABLE) ||
             !RegisterEventHandler(m_window))
         {
             throw std::runtime_error("Failed to create/register ShaderToy window");
@@ -116,9 +126,9 @@ protected:
         }
         if (m_options.gpuIndex >= physicalDevices.size())
         {
-            throw std::invalid_argument("GPU index " + std::to_string(m_options.gpuIndex) +
-                                        " is out of range [0, " +
-                                        std::to_string(physicalDevices.size() - 1) + "]");
+            throw std::invalid_argument(
+                "GPU index " + std::to_string(m_options.gpuIndex) + " is out of range [0, " +
+                std::to_string(physicalDevices.size() - 1) + "]");
         }
         const vk::PhysicalDevice selected = physicalDevices[m_options.gpuIndex];
         SD_LOG(info, "Selected GPU #{}", m_options.gpuIndex);
@@ -127,8 +137,8 @@ protected:
         {
             throw std::runtime_error("Selected GPU cannot present to the window");
         }
-        rad::Ref<sd::VulkanDevice> device{new sd::VulkanDevice(
-            instance, selected, m_window->GetVulkanSurface()->GetHandle())};
+        rad::Ref<sd::VulkanDevice> device{
+            new sd::VulkanDevice(instance, selected, m_window->GetVulkanSurface()->GetHandle())};
         if (!m_window->SetDevice(device))
         {
             throw std::runtime_error("Failed to bind the Vulkan device");
@@ -136,8 +146,8 @@ protected:
         const vk::Result swapchainResult = m_window->CreateSwapchain({.allowReadback = true});
         if (swapchainResult != vk::Result::eSuccess)
         {
-            throw std::runtime_error("Failed to create Vulkan swapchain: " +
-                                     vk::to_string(swapchainResult));
+            throw std::runtime_error(
+                "Failed to create Vulkan swapchain: " + vk::to_string(swapchainResult));
         }
         SD_LOG(info, "ShaderToy device: {}", device->GetName());
         m_pool = device->CreateCommandPool(
@@ -173,7 +183,8 @@ protected:
         }
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
         {
-            if (event.button.windowID == m_window->GetID() && event.button.button == SDL_BUTTON_LEFT)
+            if (event.button.windowID == m_window->GetID() &&
+                event.button.button == SDL_BUTTON_LEFT)
             {
                 UpdateMouse(event.button.x, event.button.y);
                 m_down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -187,7 +198,8 @@ protected:
                 }
             }
         }
-        if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == m_window->GetID() && m_down)
+        if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == m_window->GetID() &&
+            m_down)
         {
             UpdateMouse(event.motion.x, event.motion.y);
         }
@@ -239,13 +251,12 @@ protected:
         command->Reset();
         command->Begin();
         command->ImageMemoryBarrier(
-            image->GetHandle(), range, vk::ImageLayout::eUndefined,
-            ColorAttachment.layout,
-            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-            vk::AccessFlagBits2::eNone, ColorAttachment.stage, ColorAttachment.access);
+            image->GetHandle(), range, vk::ImageLayout::eUndefined, ColorAttachment.layout,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::AccessFlagBits2::eNone,
+            ColorAttachment.stage, ColorAttachment.access);
         m_renderer->Render(command, m_window->GetSwapchainImageView(), slot, frame);
-        const bool screenshot = std::exchange(m_screenshotRequested, false) &&
-                                RecordScreenshot(command, image);
+        const bool screenshot =
+            std::exchange(m_screenshotRequested, false) && RecordScreenshot(command, image);
         if (!screenshot)
         {
             command->ImageMemoryBarrier(
@@ -254,10 +265,12 @@ protected:
         }
         command->End();
         auto* fence = m_window->GetFrameFence();
-        m_window->GetDevice()->GetQueue(sd::VulkanQueueFamily::Graphics)->Submit(
-            command, m_window->GetSwapchainImageAcquiredSemaphore(),
-            vk::PipelineStageFlagBits::eColorAttachmentOutput,
-            m_window->GetRenderCompleteSemaphore(), fence);
+        m_window->GetDevice()
+            ->GetQueue(sd::VulkanQueueFamily::Graphics)
+            ->Submit(
+                command, m_window->GetSwapchainImageAcquiredSemaphore(),
+                vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                m_window->GetRenderCompleteSemaphore(), fence);
         if (!m_window->Present())
         {
             throw std::runtime_error("Failed to present ShaderToy frame");
@@ -301,7 +314,9 @@ private:
         const auto* swapchain = m_window->GetSwapchain();
         if (!(swapchain->GetImageUsage() & vk::ImageUsageFlagBits::eTransferSrc))
         {
-            SD_LOG(warn, "Screenshot unavailable: the swapchain does not support transfer-source usage");
+            SD_LOG(
+                warn,
+                "Screenshot unavailable: the swapchain does not support transfer-source usage");
             return false;
         }
         const auto format = swapchain->GetImageFormat();
@@ -309,8 +324,9 @@ private:
             (format != vk::Format::eR8G8B8A8Unorm && format != vk::Format::eR8G8B8A8Srgb &&
              format != vk::Format::eB8G8R8A8Unorm && format != vk::Format::eB8G8R8A8Srgb))
         {
-            SD_LOG(warn, "Screenshot unavailable for swapchain format {} in color space {}",
-                   vk::to_string(format), vk::to_string(swapchain->GetImageColorSpace()));
+            SD_LOG(
+                warn, "Screenshot unavailable for swapchain format {} in color space {}",
+                vk::to_string(format), vk::to_string(swapchain->GetImageColorSpace()));
             return false;
         }
         try
@@ -356,9 +372,9 @@ private:
         frame.delta = frame.index == 0 ? 0.0f : frame.time - m_previousTime;
         frame.frameRate = m_frameRate;
         m_previousTime = frame.time;
-        frame.mouse = {m_position[0], m_position[1],
-                       m_down ? m_origin[0] : -m_origin[0],
-                       m_click ? m_origin[1] : -m_origin[1]};
+        frame.mouse = {
+            m_position[0], m_position[1], m_down ? m_origin[0] : -m_origin[0],
+            m_click ? m_origin[1] : -m_origin[1]};
         const auto now = std::chrono::system_clock::now();
         const auto seconds = std::chrono::system_clock::to_time_t(now);
         const std::tm* date = std::localtime(&seconds);
@@ -369,8 +385,9 @@ private:
         const float secondsSinceMidnight =
             static_cast<float>(date->tm_hour * 3600 + date->tm_min * 60 + date->tm_sec) +
             std::chrono::duration<float>(now.time_since_epoch() % std::chrono::seconds(1)).count();
-        frame.date = {static_cast<float>(date->tm_year + 1900), static_cast<float>(date->tm_mon),
-                      static_cast<float>(date->tm_mday), secondsSinceMidnight};
+        frame.date = {
+            static_cast<float>(date->tm_year + 1900), static_cast<float>(date->tm_mon),
+            static_cast<float>(date->tm_mday), secondsSinceMidnight};
         return frame;
     }
 
@@ -446,11 +463,12 @@ int main(int argc, char** argv)
             shadertoy::ParseCommandLineOptions(rad::Application::Instance().Arguments());
         if (options.help)
         {
-            std::cout << "ShaderToy [--width N] [--height N] [--config passes.json] [--gpu-index N]\n"
-                         "          [--validate] [--frames N] [--help]\n"
-                         "--validate: validate JSON and compile shaders without creating a window\n"
-                         "--frames: exit after N rendered frames (default: run until closed)\n"
-                         "F12: save a PNG of the next rendered frame in Screenshots/\n";
+            std::cout
+                << "ShaderToy [--width N] [--height N] [--config passes.json] [--gpu-index N]\n"
+                   "          [--validate] [--frames N] [--help]\n"
+                   "--validate: validate JSON and compile shaders without creating a window\n"
+                   "--frames: exit after N rendered frames (default: run until closed)\n"
+                   "F12: save a PNG of the next rendered frame in Screenshots/\n";
             return EXIT_SUCCESS;
         }
         shadertoy::EffectConfig config = shadertoy::LoadEffectConfig(options.config);

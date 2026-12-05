@@ -10,8 +10,7 @@ class VulkanDevice;
 class VulkanSemaphore : public rad::RefCounted<VulkanSemaphore>
 {
 public:
-    VulkanSemaphore(rad::Ref<VulkanDevice> device,
-                    const vk::SemaphoreCreateInfo& createInfo);
+    VulkanSemaphore(rad::Ref<VulkanDevice> device, const vk::SemaphoreCreateInfo& createInfo);
     ~VulkanSemaphore();
 
     VulkanSemaphore(const VulkanSemaphore&) = delete;

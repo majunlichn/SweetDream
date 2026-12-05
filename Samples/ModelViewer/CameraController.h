@@ -13,8 +13,12 @@ class CameraController
 public:
     enum class Axis
     {
-        PositiveX, PositiveY, PositiveZ,
-        NegativeX, NegativeY, NegativeZ
+        PositiveX,
+        PositiveY,
+        PositiveZ,
+        NegativeX,
+        NegativeY,
+        NegativeZ
     };
 
     [[nodiscard]] CameraType GetProjection() const { return m_projection; }

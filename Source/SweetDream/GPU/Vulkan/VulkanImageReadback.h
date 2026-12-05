@@ -33,15 +33,17 @@ public:
     // bytes are tightly packed in the source format, without conversion.
     // No submission, wait, or queue ownership transfer is performed. Keep the
     // source and this object alive until completion; only one copy may be in flight.
-    [[nodiscard]] Layout Execute(VulkanCommandBuffer* command, VulkanImage* source,
-                                 VulkanImageState before, VulkanImageState after);
+    [[nodiscard]] Layout Execute(
+        VulkanCommandBuffer* command, VulkanImage* source, VulkanImageState before,
+        VulkanImageState after);
 
     // Same lifetime and synchronization contract as Execute, but always returns
     // RGBA32F. RGBA32F sources are copied directly; RGBA16F and R11G11B10 UFLOAT
     // require a graphics queue and format blit support. The source must contain
     // linear RGB values. No PQ decoding, gamut conversion, or tone mapping.
-    [[nodiscard]] Layout ExecuteHDR(VulkanCommandBuffer* command, VulkanImage* source,
-                                    VulkanImageState before, VulkanImageState after);
+    [[nodiscard]] Layout ExecuteHDR(
+        VulkanCommandBuffer* command, VulkanImage* source, VulkanImageState before,
+        VulkanImageState after);
 
     // After waiting for the submission recorded by Execute, copy its entire
     // layout.sizeBytes to destination. capacityBytes may be larger.
@@ -55,8 +57,9 @@ public:
     [[nodiscard]] bool SaveHDR(const std::string& fileName);
 
 private:
-    [[nodiscard]] Layout ExecuteImpl(VulkanCommandBuffer* command, VulkanImage* source,
-                                     VulkanImageState before, VulkanImageState after, bool hdr);
+    [[nodiscard]] Layout ExecuteImpl(
+        VulkanCommandBuffer* command, VulkanImage* source, VulkanImageState before,
+        VulkanImageState after, bool hdr);
     void RequireRecordedCopy() const;
 
     rad::Ref<VulkanDevice> m_device;

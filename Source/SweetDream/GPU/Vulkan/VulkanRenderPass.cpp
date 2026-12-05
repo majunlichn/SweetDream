@@ -7,8 +7,8 @@
 namespace sd
 {
 
-VulkanRenderPass::VulkanRenderPass(rad::Ref<VulkanDevice> device,
-                                   const vk::RenderPassCreateInfo& createInfo) :
+VulkanRenderPass::VulkanRenderPass(
+    rad::Ref<VulkanDevice> device, const vk::RenderPassCreateInfo& createInfo) :
     m_device(std::move(device))
 {
     if (!m_device)
@@ -16,8 +16,7 @@ VulkanRenderPass::VulkanRenderPass(rad::Ref<VulkanDevice> device,
         throw std::invalid_argument("VulkanRenderPass requires a valid VulkanDevice");
     }
 
-    m_handle =
-        m_device->GetHandle().createRenderPass(createInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createRenderPass(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanRenderPass::~VulkanRenderPass()

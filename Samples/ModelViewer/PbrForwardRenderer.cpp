@@ -31,16 +31,16 @@ namespace
 
 constexpr uint32_t VertexSpirv[] =
 #include "PbrForwardVert.inc"
-;
+    ;
 constexpr uint32_t FragmentSpirv[] =
 #include "PbrForwardFrag.inc"
-;
+    ;
 constexpr uint32_t DisplayVertexSpirv[] =
 #include "DisplayEncodeVert.inc"
-;
+    ;
 constexpr uint32_t DisplayFragmentSpirv[] =
 #include "DisplayEncodeFrag.inc"
-;
+    ;
 
 constexpr auto ViewStages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
 constexpr auto UniformType = vk::DescriptorType::eUniformBuffer;
@@ -49,8 +49,9 @@ constexpr auto DisplayImageType = vk::DescriptorType::eSampledImage;
 constexpr auto LinearColorFormat = vk::Format::eR16G16B16A16Sfloat;
 constexpr auto Graphics = vk::PipelineBindPoint::eGraphics;
 constexpr auto TextureSlotCount = static_cast<uint32_t>(TextureSlots.size());
-constexpr std::array Topologies{vk::PrimitiveTopology::ePointList,
-    vk::PrimitiveTopology::eLineList, vk::PrimitiveTopology::eTriangleList};
+constexpr std::array Topologies{
+    vk::PrimitiveTopology::ePointList, vk::PrimitiveTopology::eLineList,
+    vk::PrimitiveTopology::eTriangleList};
 
 using Vertex = PreparedModel::Vertex;
 
@@ -142,8 +143,9 @@ struct ImageVariants
 
 using SceneImages = std::unordered_map<const ImageAsset*, ImageVariants>;
 
-rad::Ref<VulkanImage> RecordImageUpload(VulkanDevice* device, VulkanCommandBuffer* command,
-    VulkanBuffer* staging, vk::Extent2D extent, vk::Format format, uint32_t levels, bool mutableFormat)
+rad::Ref<VulkanImage> RecordImageUpload(
+    VulkanDevice* device, VulkanCommandBuffer* command, VulkanBuffer* staging, vk::Extent2D extent,
+    vk::Format format, uint32_t levels, bool mutableFormat)
 {
     auto usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst;
     if (levels > 1)
@@ -170,8 +172,9 @@ rad::Ref<VulkanImage> RecordImageUpload(VulkanDevice* device, VulkanCommandBuffe
     using Access = vk::AccessFlagBits2;
     constexpr auto color = vk::ImageAspectFlagBits::eColor;
     const auto handle = image->GetHandle();
-    command->ImageMemoryBarrier(handle, {color, 0, levels, 0, 1}, Layout::eUndefined,
-        Layout::eTransferDstOptimal, Stage::eNone, Access::eNone, Stage::eAllTransfer, Access::eTransferWrite);
+    command->ImageMemoryBarrier(
+        handle, {color, 0, levels, 0, 1}, Layout::eUndefined, Layout::eTransferDstOptimal,
+        Stage::eNone, Access::eNone, Stage::eAllTransfer, Access::eTransferWrite);
     vk::BufferImageCopy copy;
     copy.imageSubresource = {color, 0, 0, 1};
     copy.imageExtent = vk::Extent3D{extent.width, extent.height, 1};
@@ -182,9 +185,9 @@ rad::Ref<VulkanImage> RecordImageUpload(VulkanDevice* device, VulkanCommandBuffe
     for (uint32_t level = 1; level < levels; ++level)
     {
         const vk::ImageSubresourceRange previous{color, level - 1, 1, 0, 1};
-        command->ImageMemoryBarrier(handle, previous, Layout::eTransferDstOptimal,
-            Layout::eTransferSrcOptimal, Stage::eAllTransfer, Access::eTransferWrite,
-            Stage::eBlit, Access::eTransferRead);
+        command->ImageMemoryBarrier(
+            handle, previous, Layout::eTransferDstOptimal, Layout::eTransferSrcOptimal,
+            Stage::eAllTransfer, Access::eTransferWrite, Stage::eBlit, Access::eTransferRead);
         const int32_t nextWidth = std::max(1, width / 2);
         const int32_t nextHeight = std::max(1, height / 2);
         vk::ImageBlit region;
@@ -192,22 +195,26 @@ rad::Ref<VulkanImage> RecordImageUpload(VulkanDevice* device, VulkanCommandBuffe
         region.dstSubresource = {color, level, 0, 1};
         region.srcOffsets[1] = vk::Offset3D{width, height, 1};
         region.dstOffsets[1] = vk::Offset3D{nextWidth, nextHeight, 1};
-        command->BlitImage(handle, Layout::eTransferSrcOptimal, handle,
-                           Layout::eTransferDstOptimal, region, vk::Filter::eLinear);
-        command->ImageMemoryBarrier(handle, previous, Layout::eTransferSrcOptimal,
-            Layout::eShaderReadOnlyOptimal, Stage::eBlit, Access::eTransferRead,
-            Stage::eFragmentShader, Access::eShaderSampledRead);
+        command->BlitImage(
+            handle, Layout::eTransferSrcOptimal, handle, Layout::eTransferDstOptimal, region,
+            vk::Filter::eLinear);
+        command->ImageMemoryBarrier(
+            handle, previous, Layout::eTransferSrcOptimal, Layout::eShaderReadOnlyOptimal,
+            Stage::eBlit, Access::eTransferRead, Stage::eFragmentShader,
+            Access::eShaderSampledRead);
         width = nextWidth;
         height = nextHeight;
     }
-    command->ImageMemoryBarrier(handle, {color, levels - 1, 1, 0, 1}, Layout::eTransferDstOptimal,
+    command->ImageMemoryBarrier(
+        handle, {color, levels - 1, 1, 0, 1}, Layout::eTransferDstOptimal,
         Layout::eShaderReadOnlyOptimal, Stage::eAllTransfer, Access::eTransferWrite,
         Stage::eFragmentShader, Access::eShaderSampledRead);
     return image;
 }
 
-rad::Ref<VulkanBuffer> UploadImageVariants(VulkanDevice* device, VulkanCommandBuffer* command,
-    const PreparedModel& model, const ImageAsset* asset, ImageVariants& variants)
+rad::Ref<VulkanBuffer> UploadImageVariants(
+    VulkanDevice* device, VulkanCommandBuffer* command, const PreparedModel& model,
+    const ImageAsset* asset, ImageVariants& variants)
 {
     constexpr std::array<unsigned char, 4> white{255, 255, 255, 255};
     const void* pixels = white.data();
@@ -228,30 +235,34 @@ rad::Ref<VulkanBuffer> UploadImageVariants(VulkanDevice* device, VulkanCommandBu
                 label = rad::ToUtf8(asset->m_path);
             }
             const auto& decoded = model.decodedImages.at(asset);
-            extent = vk::Extent2D{static_cast<uint32_t>(decoded.Width()),
-                                  static_cast<uint32_t>(decoded.Height())};
+            extent = vk::Extent2D{
+                static_cast<uint32_t>(decoded.Width()), static_cast<uint32_t>(decoded.Height())};
             pixels = decoded.Data();
         }
     }
 
     const uint32_t maximum = device->GetProperties().limits.maxImageDimension2D;
-    if (extent.width == 0 || extent.height == 0 || extent.width > maximum || extent.height > maximum)
+    if (extent.width == 0 || extent.height == 0 || extent.width > maximum ||
+        extent.height > maximum)
     {
         throw std::runtime_error("Invalid texture dimensions for this GPU: " + label);
     }
     constexpr auto linearFormat = vk::Format::eR8G8B8A8Unorm;
     constexpr auto srgbFormat = vk::Format::eR8G8B8A8Srgb;
     const uint32_t requestedLevels = VulkanMipmap::GetMipLevelCount(extent);
-    const auto getLevels = [&](const std::optional<ImageVariant>& variant, vk::Format format) -> uint32_t
+    const auto getLevels = [&](const std::optional<ImageVariant>& variant,
+                               vk::Format format) -> uint32_t
     {
         if (!variant)
         {
             return 0;
         }
-        const auto features = device->GetPhysicalDevice().getFormatProperties(
-            format, device->GetDispatcher()).optimalTilingFeatures;
+        const auto features = device->GetPhysicalDevice()
+                                  .getFormatProperties(format, device->GetDispatcher())
+                                  .optimalTilingFeatures;
         using Feature = vk::FormatFeatureFlagBits;
-        constexpr auto required = Feature::eSampledImage | Feature::eSampledImageFilterLinear | Feature::eTransferDst;
+        constexpr auto required =
+            Feature::eSampledImage | Feature::eSampledImageFilterLinear | Feature::eTransferDst;
         if ((features & required) != required)
         {
             throw std::runtime_error("GPU does not support filtering this image format: " + label);
@@ -275,22 +286,23 @@ rad::Ref<VulkanBuffer> UploadImageVariants(VulkanDevice* device, VulkanCommandBu
 
     constexpr auto color = vk::ImageAspectFlagBits::eColor;
     const auto makeView = [](VulkanImage* image, vk::Format format, uint32_t levels)
-    {
-        return image->CreateView(vk::ImageViewType::e2D, format, {color, 0, levels, 0, 1});
-    };
+    { return image->CreateView(vk::ImageViewType::e2D, format, {color, 0, levels, 0, 1}); };
     if (linearLevels > 1 && srgbLevels > 1)
     {
         // Both roles require mips; the blit filters in the underlying image's format.
-        const auto linear = RecordImageUpload(device, command, staging.get(), extent, linearFormat, linearLevels, false);
-        const auto srgb = RecordImageUpload(device, command, staging.get(), extent, srgbFormat, srgbLevels, false);
+        const auto linear = RecordImageUpload(
+            device, command, staging.get(), extent, linearFormat, linearLevels, false);
+        const auto srgb = RecordImageUpload(
+            device, command, staging.get(), extent, srgbFormat, srgbLevels, false);
         variants.linear->view = makeView(linear.get(), linearFormat, linearLevels);
         variants.srgb->view = makeView(srgb.get(), srgbFormat, srgbLevels);
     }
     else
     {
         const auto format = linearLevels >= srgbLevels ? linearFormat : srgbFormat;
-        const auto image = RecordImageUpload(device, command, staging.get(), extent, format,
-            std::max(linearLevels, srgbLevels), linearLevels != 0 && srgbLevels != 0);
+        const auto image = RecordImageUpload(
+            device, command, staging.get(), extent, format, std::max(linearLevels, srgbLevels),
+            linearLevels != 0 && srgbLevels != 0);
         if (variants.linear)
         {
             variants.linear->view = makeView(image.get(), linearFormat, linearLevels);
@@ -305,7 +317,8 @@ rad::Ref<VulkanBuffer> UploadImageVariants(VulkanDevice* device, VulkanCommandBu
 
 void UploadSceneImages(VulkanDevice* device, const PreparedModel& model, SceneImages& images)
 {
-    auto pool = device->CreateCommandPool(VulkanQueueFamily::Graphics, vk::CommandPoolCreateFlagBits::eTransient);
+    auto pool = device->CreateCommandPool(
+        VulkanQueueFamily::Graphics, vk::CommandPoolCreateFlagBits::eTransient);
     const auto command = pool->AllocateCommandBuffer(vk::CommandBufferLevel::ePrimary);
     std::vector<rad::Ref<VulkanBuffer>> staging;
     staging.reserve(images.size());
@@ -329,23 +342,35 @@ float ResolveAnisotropy(const VulkanDevice& device, PbrForwardRenderer::Anisotro
     float requested = 1.0f;
     switch (level)
     {
-    case Level::None: return 1.0f;
-    case Level::Low: requested = 2.0f; break;
-    case Level::Medium: requested = 4.0f; break;
-    case Level::High: requested = 8.0f; break;
-    default: throw std::invalid_argument("Invalid anisotropy level");
+    case Level::None:
+        return 1.0f;
+    case Level::Low:
+        requested = 2.0f;
+        break;
+    case Level::Medium:
+        requested = 4.0f;
+        break;
+    case Level::High:
+        requested = 8.0f;
+        break;
+    default:
+        throw std::invalid_argument("Invalid anisotropy level");
     }
-    return device.GetEnabledFeatures().samplerAnisotropy ?
-        std::min(requested, device.GetProperties().limits.maxSamplerAnisotropy) : 1.0f;
+    return device.GetEnabledFeatures().samplerAnisotropy
+               ? std::min(requested, device.GetProperties().limits.maxSamplerAnisotropy)
+               : 1.0f;
 }
 
 vk::SamplerAddressMode ToAddressMode(TextureWrap wrap)
 {
     switch (wrap)
     {
-    case TextureWrap::ClampToEdge: return vk::SamplerAddressMode::eClampToEdge;
-    case TextureWrap::MirroredRepeat: return vk::SamplerAddressMode::eMirroredRepeat;
-    case TextureWrap::Repeat: return vk::SamplerAddressMode::eRepeat;
+    case TextureWrap::ClampToEdge:
+        return vk::SamplerAddressMode::eClampToEdge;
+    case TextureWrap::MirroredRepeat:
+        return vk::SamplerAddressMode::eMirroredRepeat;
+    case TextureWrap::Repeat:
+        return vk::SamplerAddressMode::eRepeat;
     }
     throw std::invalid_argument("Invalid texture wrap mode");
 }
@@ -354,8 +379,10 @@ vk::Filter ToFilter(TextureFilter filter)
 {
     switch (filter)
     {
-    case TextureFilter::Nearest: return vk::Filter::eNearest;
-    case TextureFilter::Linear: return vk::Filter::eLinear;
+    case TextureFilter::Nearest:
+        return vk::Filter::eNearest;
+    case TextureFilter::Linear:
+        return vk::Filter::eLinear;
     }
     throw std::invalid_argument("Invalid texture filter");
 }
@@ -365,19 +392,21 @@ vk::SamplerMipmapMode ToMipmapMode(TextureMipFilter filter)
     switch (filter)
     {
     case TextureMipFilter::None:
-    case TextureMipFilter::Nearest: return vk::SamplerMipmapMode::eNearest;
-    case TextureMipFilter::Linear: return vk::SamplerMipmapMode::eLinear;
+    case TextureMipFilter::Nearest:
+        return vk::SamplerMipmapMode::eNearest;
+    case TextureMipFilter::Linear:
+        return vk::SamplerMipmapMode::eLinear;
     }
     throw std::invalid_argument("Invalid texture mip filter");
 }
 
-vk::Sampler GetSampler(VulkanDevice* device, std::vector<CachedSampler>& cache,
-                       const SamplerDesc& desc, float anisotropy)
+vk::Sampler GetSampler(
+    VulkanDevice* device, std::vector<CachedSampler>& cache, const SamplerDesc& desc,
+    float anisotropy)
 {
-    const auto existing = std::ranges::find_if(cache, [&](const CachedSampler& entry)
-    {
-        return entry.desc == desc && entry.anisotropy == anisotropy;
-    });
+    const auto existing = std::ranges::find_if(
+        cache, [&](const CachedSampler& entry)
+        { return entry.desc == desc && entry.anisotropy == anisotropy; });
     if (existing != cache.end())
     {
         return existing->sampler->GetHandle();
@@ -397,23 +426,25 @@ vk::Sampler GetSampler(VulkanDevice* device, std::vector<CachedSampler>& cache,
     return cache.back().sampler->GetHandle();
 }
 
-MaterialSamplers ResolveMaterialSamplers(VulkanDevice* device, std::vector<CachedSampler>& cache,
-                                        const MaterialResources& material, float maxAnisotropy)
+MaterialSamplers ResolveMaterialSamplers(
+    VulkanDevice* device, std::vector<CachedSampler>& cache, const MaterialResources& material,
+    float maxAnisotropy)
 {
     MaterialSamplers samplers;
     for (std::size_t i = 0; i < samplers.size(); ++i)
     {
         const auto& desc = material.samplerDescs[i];
         const bool trilinear = desc.m_minFilter == TextureFilter::Linear &&
-            desc.m_magFilter == TextureFilter::Linear && desc.m_mipFilter == TextureMipFilter::Linear &&
-            material.views[i]->GetSubresourceRange().levelCount > 1;
+                               desc.m_magFilter == TextureFilter::Linear &&
+                               desc.m_mipFilter == TextureMipFilter::Linear &&
+                               material.views[i]->GetSubresourceRange().levelCount > 1;
         samplers[i] = GetSampler(device, cache, desc, trilinear ? maxAnisotropy : 1.0f);
     }
     return samplers;
 }
 
-void WriteMaterialImages(VulkanDevice* device, MaterialResources& material,
-                         const MaterialSamplers& samplers)
+void WriteMaterialImages(
+    VulkanDevice* device, MaterialResources& material, const MaterialSamplers& samplers)
 {
     std::array<vk::DescriptorImageInfo, TextureSlotCount> images;
     std::array<vk::WriteDescriptorSet, TextureSlotCount> writes;
@@ -422,12 +453,16 @@ void WriteMaterialImages(VulkanDevice* device, MaterialResources& material,
     {
         if (samplers[i] != material.samplers[i])
         {
-            images[count] = {samplers[i], material.views[i]->GetHandle(), vk::ImageLayout::eShaderReadOnlyOptimal};
-            writes[count] = {material.set->GetHandle(), i + 1, 0, 1, SamplerDescriptorType, &images[count]};
+            images[count] = {
+                samplers[i], material.views[i]->GetHandle(),
+                vk::ImageLayout::eShaderReadOnlyOptimal};
+            writes[count] = {material.set->GetHandle(), i + 1,         0, 1,
+                             SamplerDescriptorType,     &images[count]};
             ++count;
         }
     }
-    device->UpdateDescriptorSets(vk::ArrayProxy<const vk::WriteDescriptorSet>{count, writes.data()});
+    device->UpdateDescriptorSets(
+        vk::ArrayProxy<const vk::WriteDescriptorSet>{count, writes.data()});
     material.samplers = samplers;
 }
 
@@ -436,22 +471,28 @@ bool UsesSrgb(std::size_t slot, const TextureBinding* binding)
     return binding && TextureSlots[slot].srgb;
 }
 
-MaterialResources CreateMaterial(VulkanDevice* device, const SceneImages& images,
-    std::vector<CachedSampler>& cache, float maxAnisotropy, const PreparedModel::Material& prepared,
-    rad::Ref<VulkanDescriptorSet> set)
+MaterialResources CreateMaterial(
+    VulkanDevice* device, const SceneImages& images, std::vector<CachedSampler>& cache,
+    float maxAnisotropy, const PreparedModel::Material& prepared, rad::Ref<VulkanDescriptorSet> set)
 {
     const Material defaults;
     const Material& material = prepared.source ? *prepared.source : defaults;
     MaterialResources resources{};
     resources.set = std::move(set);
-    MaterialUniform uniform{material.m_baseColor,
-        {material.m_emissive.x(), material.m_emissive.y(), material.m_emissive.z(), material.m_alphaCutoff},
-        {material.m_metallic, material.m_roughness, material.m_normalScale, material.m_occlusionStrength},
-        {material.m_alphaMode == AlphaMode::Blend ? 2 : material.m_alphaMode == AlphaMode::Mask ? 1 : 0,
+    MaterialUniform uniform{
+        material.m_baseColor,
+        {material.m_emissive.x(), material.m_emissive.y(), material.m_emissive.z(),
+         material.m_alphaCutoff},
+        {material.m_metallic, material.m_roughness, material.m_normalScale,
+         material.m_occlusionStrength},
+        {material.m_alphaMode == AlphaMode::Blend  ? 2
+         : material.m_alphaMode == AlphaMode::Mask ? 1
+                                                   : 0,
          material.m_doubleSided ? 1 : 0, 0, 0},
         {-1, -1, -1, -1, -1, -1, -1, -1}};
-    constexpr SamplerDesc fallbackSampler{TextureWrap::ClampToEdge, TextureWrap::ClampToEdge,
-        TextureFilter::Linear, TextureFilter::Linear, TextureMipFilter::None};
+    constexpr SamplerDesc fallbackSampler{
+        TextureWrap::ClampToEdge, TextureWrap::ClampToEdge, TextureFilter::Linear,
+        TextureFilter::Linear, TextureMipFilter::None};
     for (uint32_t i = 0; i < prepared.bindings.size(); ++i)
     {
         const auto* binding = prepared.bindings[i];
@@ -466,7 +507,8 @@ MaterialResources CreateMaterial(VulkanDevice* device, const SceneImages& images
     resources.uniform = device->CreateUniformBuffer(sizeof(uniform));
     resources.uniform->WriteHost(&uniform, sizeof(uniform));
     resources.set->WriteBuffer(0, UniformType, resources.uniform.get());
-    WriteMaterialImages(device, resources, ResolveMaterialSamplers(device, cache, resources, maxAnisotropy));
+    WriteMaterialImages(
+        device, resources, ResolveMaterialSamplers(device, cache, resources, maxAnisotropy));
     return resources;
 }
 
@@ -485,19 +527,29 @@ Geometry UploadMesh(VulkanDevice* device, VulkanUploader* uploader, PreparedMode
         std::size_t topology;
         switch (primitive.topology)
         {
-        case MeshTopology::PointList: topology = 0; break;
-        case MeshTopology::LineList: topology = 1; break;
-        case MeshTopology::TriangleList: topology = 2; break;
-        default: throw std::runtime_error("PbrForwardRenderer requires triangulated polygon meshes");
+        case MeshTopology::PointList:
+            topology = 0;
+            break;
+        case MeshTopology::LineList:
+            topology = 1;
+            break;
+        case MeshTopology::TriangleList:
+            topology = 2;
+            break;
+        default:
+            throw std::runtime_error("PbrForwardRenderer requires triangulated polygon meshes");
         }
-        geometry.primitives.push_back({primitive.firstIndex, primitive.indexCount,
-            topology * 2 + (primitive.blendCenter ? 1 : 0), primitive.material, primitive.blendCenter});
+        geometry.primitives.push_back(
+            {primitive.firstIndex, primitive.indexCount,
+             topology * 2 + (primitive.blendCenter ? 1 : 0), primitive.material,
+             primitive.blendCenter});
     }
     return geometry;
 }
 
-RenderScene UploadScene(VulkanDevice* device, PreparedModel& model, VulkanDescriptorSetLayout* layout,
-                        float maxAnisotropy)
+RenderScene UploadScene(
+    VulkanDevice* device, PreparedModel& model, VulkanDescriptorSetLayout* layout,
+    float maxAnisotropy)
 {
     RenderScene result;
     {
@@ -518,7 +570,8 @@ RenderScene UploadScene(VulkanDevice* device, PreparedModel& model, VulkanDescri
         if (determinant != 0.0)
         {
             const rad::Matrix3d normal = linear.inverse().transpose();
-            transform.normal.topLeftCorner<3, 3>() = (normal / normal.cwiseAbs().maxCoeff()).cast<float>();
+            transform.normal.topLeftCorner<3, 3>() =
+                (normal / normal.cwiseAbs().maxCoeff()).cast<float>();
         }
         transform.normal(3, 3) = determinant < 0.0 ? -1.0f : 1.0f;
         if (!transform.model.allFinite() || !transform.normal.allFinite())
@@ -533,8 +586,9 @@ RenderScene UploadScene(VulkanDevice* device, PreparedModel& model, VulkanDescri
         throw std::runtime_error("Scene has too many materials");
     }
     const auto count = static_cast<uint32_t>(model.materials.size());
-    const std::array sizes{vk::DescriptorPoolSize{UniformType, count},
-                           vk::DescriptorPoolSize{SamplerDescriptorType, count * TextureSlotCount}};
+    const std::array sizes{
+        vk::DescriptorPoolSize{UniformType, count},
+        vk::DescriptorPoolSize{SamplerDescriptorType, count * TextureSlotCount}};
     const auto pool = device->CreateDescriptorPool(count, sizes);
     auto sets = pool->Allocate(std::vector<vk::DescriptorSetLayout>(count, layout->GetHandle()));
     result.materials.reserve(count);
@@ -557,8 +611,9 @@ RenderScene UploadScene(VulkanDevice* device, PreparedModel& model, VulkanDescri
     UploadSceneImages(device, model, images);
     for (std::size_t i = 0; i < model.materials.size(); ++i)
     {
-        result.materials.push_back(CreateMaterial(device, images, result.samplerCache, maxAnisotropy,
-            model.materials[i], std::move(sets[i])));
+        result.materials.push_back(CreateMaterial(
+            device, images, result.samplerCache, maxAnisotropy, model.materials[i],
+            std::move(sets[i])));
     }
     return result;
 }
@@ -567,7 +622,9 @@ vk::Format FindDepthFormat(VulkanDevice* device)
 {
     for (const auto format : {vk::Format::eD32Sfloat, vk::Format::eD16Unorm})
     {
-        if (device->GetPhysicalDevice().getFormatProperties(format, device->GetDispatcher()).optimalTilingFeatures &
+        if (device->GetPhysicalDevice()
+                .getFormatProperties(format, device->GetDispatcher())
+                .optimalTilingFeatures &
             vk::FormatFeatureFlagBits::eDepthStencilAttachment)
         {
             return format;
@@ -611,8 +668,8 @@ struct PbrForwardRenderer::State
     RenderScene scene;
 };
 
-PbrForwardRenderer::PbrForwardRenderer(VulkanDevice* device, uint32_t frameSlotCount)
-    : m_state(std::make_unique<State>())
+PbrForwardRenderer::PbrForwardRenderer(VulkanDevice* device, uint32_t frameSlotCount) :
+    m_state(std::make_unique<State>())
 {
     if (frameSlotCount == 0)
     {
@@ -623,20 +680,24 @@ PbrForwardRenderer::PbrForwardRenderer(VulkanDevice* device, uint32_t frameSlotC
     s.maxAnisotropy = ResolveAnisotropy(*device, s.anisotropy);
     s.depthFormat = FindDepthFormat(device);
     using Feature = vk::FormatFeatureFlagBits;
-    constexpr auto required = Feature::eColorAttachment | Feature::eColorAttachmentBlend | Feature::eSampledImage;
-    const auto features = device->GetPhysicalDevice().getFormatProperties(
-        LinearColorFormat, device->GetDispatcher()).optimalTilingFeatures;
+    constexpr auto required =
+        Feature::eColorAttachment | Feature::eColorAttachmentBlend | Feature::eSampledImage;
+    const auto features = device->GetPhysicalDevice()
+                              .getFormatProperties(LinearColorFormat, device->GetDispatcher())
+                              .optimalTilingFeatures;
     if ((features & required) != required)
     {
-        throw std::runtime_error("ModelViewer requires a blendable, sampled RGBA16F color attachment");
+        throw std::runtime_error(
+            "ModelViewer requires a blendable, sampled RGBA16F color attachment");
     }
 
-    s.viewLayout = device->CreateDescriptorSetLayout(MakeDescriptorSetLayoutBinding(0, UniformType, ViewStages));
+    s.viewLayout = device->CreateDescriptorSetLayout(
+        MakeDescriptorSetLayoutBinding(0, UniformType, ViewStages));
     std::array<vk::DescriptorSetLayoutBinding, TextureSlotCount + 1> bindings;
     for (uint32_t i = 0; i < bindings.size(); ++i)
     {
-        bindings[i] = MakeDescriptorSetLayoutBinding(i, i == 0 ? UniformType : SamplerDescriptorType,
-                                                     vk::ShaderStageFlagBits::eFragment);
+        bindings[i] = MakeDescriptorSetLayoutBinding(
+            i, i == 0 ? UniformType : SamplerDescriptorType, vk::ShaderStageFlagBits::eFragment);
     }
     s.materialLayout = device->CreateDescriptorSetLayout(bindings);
     s.layout = device->CreatePipelineLayout(
@@ -646,11 +707,12 @@ PbrForwardRenderer::PbrForwardRenderer(VulkanDevice* device, uint32_t frameSlotC
         MakeDescriptorSetLayoutBinding(0, DisplayImageType, vk::ShaderStageFlagBits::eFragment));
     s.displayLayout = device->CreatePipelineLayout(s.displaySetLayout->GetHandle());
 
-    const auto pool = device->CreateDescriptorPool(frameSlotCount,
-        vk::DescriptorPoolSize{UniformType, frameSlotCount});
-    auto sets = pool->Allocate(std::vector<vk::DescriptorSetLayout>(frameSlotCount, s.viewLayout->GetHandle()));
-    const auto displayPool = device->CreateDescriptorPool(frameSlotCount,
-        vk::DescriptorPoolSize{DisplayImageType, frameSlotCount});
+    const auto pool = device->CreateDescriptorPool(
+        frameSlotCount, vk::DescriptorPoolSize{UniformType, frameSlotCount});
+    auto sets = pool->Allocate(
+        std::vector<vk::DescriptorSetLayout>(frameSlotCount, s.viewLayout->GetHandle()));
+    const auto displayPool = device->CreateDescriptorPool(
+        frameSlotCount, vk::DescriptorPoolSize{DisplayImageType, frameSlotCount});
     auto displaySets = displayPool->Allocate(
         std::vector<vk::DescriptorSetLayout>(frameSlotCount, s.displaySetLayout->GetHandle()));
     s.frames.reserve(frameSlotCount);
@@ -659,7 +721,8 @@ PbrForwardRenderer::PbrForwardRenderer(VulkanDevice* device, uint32_t frameSlotC
         auto uniform = device->CreateUniformBuffer(sizeof(ViewUniform));
         auto& set = sets[slot];
         set->WriteBuffer(0, UniformType, uniform.get());
-        s.frames.push_back({std::move(uniform), std::move(set), {}, {}, std::move(displaySets[slot])});
+        s.frames.push_back(
+            {std::move(uniform), std::move(set), {}, {}, std::move(displaySets[slot])});
     }
 
     const auto vertex = device->CreateShaderModule(VertexSpirv);
@@ -728,7 +791,8 @@ void PbrForwardRenderer::SetAnisotropyLevel(AnisotropyLevel level)
         std::vector<Update> pending;
         for (auto& material : s.scene.materials)
         {
-            auto samplers = ResolveMaterialSamplers(s.device, s.scene.samplerCache, material, maxAnisotropy);
+            auto samplers =
+                ResolveMaterialSamplers(s.device, s.scene.samplerCache, material, maxAnisotropy);
             if (samplers != material.samplers)
             {
                 pending.push_back({&material, samplers});
@@ -753,9 +817,10 @@ void PbrForwardRenderer::Resize(vk::Format colorFormat, vk::Extent2D extent)
     if (s.colorFormat != colorFormat)
     {
         VulkanGraphicsPipelineCreateInfo info;
-        info.m_stages.emplace_back(vk::ShaderStageFlagBits::eVertex, s.device->CreateShaderModule(DisplayVertexSpirv));
-        auto& frag = info.m_stages.emplace_back(vk::ShaderStageFlagBits::eFragment,
-            s.device->CreateShaderModule(DisplayFragmentSpirv));
+        info.m_stages.emplace_back(
+            vk::ShaderStageFlagBits::eVertex, s.device->CreateShaderModule(DisplayVertexSpirv));
+        auto& frag = info.m_stages.emplace_back(
+            vk::ShaderStageFlagBits::eFragment, s.device->CreateShaderModule(DisplayFragmentSpirv));
         frag.SetSpecialization<vk::Bool32>(0, !IsSrgbColorFormat(colorFormat));
         info.m_colorBlendState.attachments = {MakeOpaqueColorBlendAttachmentState()};
         info.m_colorAttachmentFormats = {colorFormat};
@@ -767,65 +832,85 @@ void PbrForwardRenderer::Resize(vk::Format colorFormat, vk::Extent2D extent)
     {
         for (auto& frame : s.frames)
         {
-            frame.depth = s.device->CreateImage2D(extent.width, extent.height, s.depthFormat,
-                vk::ImageUsageFlagBits::eDepthStencilAttachment)->CreateView2D();
-            frame.linearColor = s.device->CreateImage2D(extent.width, extent.height, LinearColorFormat,
-                vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled)->CreateView2D();
-            const vk::DescriptorImageInfo image{{}, frame.linearColor->GetHandle(), vk::ImageLayout::eShaderReadOnlyOptimal};
-            s.device->UpdateDescriptorSets(vk::WriteDescriptorSet{
-                frame.displaySet->GetHandle(), 0, 0, 1, DisplayImageType, &image});
+            frame.depth = s.device
+                              ->CreateImage2D(
+                                  extent.width, extent.height, s.depthFormat,
+                                  vk::ImageUsageFlagBits::eDepthStencilAttachment)
+                              ->CreateView2D();
+            frame.linearColor =
+                s.device
+                    ->CreateImage2D(
+                        extent.width, extent.height, LinearColorFormat,
+                        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled)
+                    ->CreateView2D();
+            const vk::DescriptorImageInfo image{
+                {}, frame.linearColor->GetHandle(), vk::ImageLayout::eShaderReadOnlyOptimal};
+            s.device->UpdateDescriptorSets(
+                vk::WriteDescriptorSet{
+                    frame.displaySet->GetHandle(), 0, 0, 1, DisplayImageType, &image});
         }
         s.extent = extent;
     }
 }
 
-void PbrForwardRenderer::DrawScene(VulkanCommandBuffer* command, uint32_t slot, const View& view,
-                                  const vk::Rect2D& viewport, const DisplaySettings& settings)
+void PbrForwardRenderer::DrawScene(
+    VulkanCommandBuffer* command, uint32_t slot, const View& view, const vk::Rect2D& viewport,
+    const DisplaySettings& settings)
 {
     auto& s = *m_state;
     auto& frame = s.frames[slot];
     const float width = static_cast<float>(viewport.extent.width);
     const float height = static_cast<float>(viewport.extent.height);
     const auto& worldToView = view.worldToView;
-    const rad::Vector3f eye = -worldToView.topLeftCorner<3, 3>().transpose() * worldToView.col(3).head<3>();
+    const rad::Vector3f eye =
+        -worldToView.topLeftCorner<3, 3>().transpose() * worldToView.col(3).head<3>();
     auto projection = view.projection;
     projection.row(1) *= -1.0f;
-    const rad::Vector4f viewOrigin = view.type == CameraType::Orthographic
-        ? rad::Vector4f{worldToView(2, 0), worldToView(2, 1), worldToView(2, 2), 0.0f}
-        : rad::Vector4f{eye.x(), eye.y(), eye.z(), 1.0f};
-    const ViewUniform uniform{projection * worldToView, viewOrigin,
+    const rad::Vector4f viewOrigin =
+        view.type == CameraType::Orthographic
+            ? rad::Vector4f{worldToView(2, 0), worldToView(2, 1), worldToView(2, 2), 0.0f}
+            : rad::Vector4f{eye.x(), eye.y(), eye.z(), 1.0f};
+    const ViewUniform uniform{
+        projection * worldToView,
+        viewOrigin,
         {std::exp2(settings.exposureEV), settings.keyLight, settings.ambientLight, 0.0f}};
     frame.uniform->WriteHost(&uniform, sizeof(uniform));
 
     using Layout = vk::ImageLayout;
     using Stage = vk::PipelineStageFlagBits2;
     using Access = vk::AccessFlagBits2;
-    command->ImageMemoryBarrier(frame.depth->GetImage()->GetHandle(), frame.depth->GetSubresourceRange(),
-        vk::ImageLayout::eUndefined, vk::ImageLayout::eDepthStencilAttachmentOptimal,
-        Stage::eNone, {}, Stage::eEarlyFragmentTests | Stage::eLateFragmentTests,
+    command->ImageMemoryBarrier(
+        frame.depth->GetImage()->GetHandle(), frame.depth->GetSubresourceRange(),
+        vk::ImageLayout::eUndefined, vk::ImageLayout::eDepthStencilAttachmentOptimal, Stage::eNone,
+        {}, Stage::eEarlyFragmentTests | Stage::eLateFragmentTests,
         Access::eDepthStencilAttachmentRead | Access::eDepthStencilAttachmentWrite);
     auto* sceneColor = frame.linearColor.get();
-    command->ImageMemoryBarrier(sceneColor->GetImage()->GetHandle(), sceneColor->GetSubresourceRange(),
-        Layout::eUndefined, Layout::eColorAttachmentOptimal, Stage::eNone, {},
-        Stage::eColorAttachmentOutput, Access::eColorAttachmentWrite);
+    command->ImageMemoryBarrier(
+        sceneColor->GetImage()->GetHandle(), sceneColor->GetSubresourceRange(), Layout::eUndefined,
+        Layout::eColorAttachmentOptimal, Stage::eNone, {}, Stage::eColorAttachmentOutput,
+        Access::eColorAttachmentWrite);
     VulkanRenderingAttachmentInfo colorAttachment{sceneColor, Layout::eColorAttachmentOptimal};
     const float background = SrgbToLinear(settings.background);
     const vk::ClearColorValue backgroundColor(std::array{background, background, background, 1.0f});
     const bool letterboxed = viewport.extent != s.extent;
-    colorAttachment.clearValue.color = letterboxed
-        ? vk::ClearColorValue(std::array{0.0f, 0.0f, 0.0f, 1.0f}) : backgroundColor;
-    VulkanRenderingAttachmentInfo depth{frame.depth.get(), vk::ImageLayout::eDepthStencilAttachmentOptimal,
+    colorAttachment.clearValue.color =
+        letterboxed ? vk::ClearColorValue(std::array{0.0f, 0.0f, 0.0f, 1.0f}) : backgroundColor;
+    VulkanRenderingAttachmentInfo depth{
+        frame.depth.get(), vk::ImageLayout::eDepthStencilAttachmentOptimal,
         vk::AttachmentLoadOp::eClear, vk::AttachmentStoreOp::eDontCare};
     depth.clearValue.depthStencil = vk::ClearDepthStencilValue{1.0f, 0};
     const vk::Rect2D area{{0, 0}, s.extent};
     command->BeginRendering({colorAttachment}, &depth, nullptr, &area);
     if (letterboxed)
     {
-        command->ClearAttachments(vk::ClearAttachment{vk::ImageAspectFlagBits::eColor, 0, backgroundColor},
-                                  vk::ClearRect{viewport, 0, 1});
+        command->ClearAttachments(
+            vk::ClearAttachment{vk::ImageAspectFlagBits::eColor, 0, backgroundColor},
+            vk::ClearRect{viewport, 0, 1});
     }
-    command->SetViewportWithCount(vk::Viewport{static_cast<float>(viewport.offset.x),
-        static_cast<float>(viewport.offset.y), width, height, 0.0f, 1.0f});
+    command->SetViewportWithCount(
+        vk::Viewport{
+            static_cast<float>(viewport.offset.x), static_cast<float>(viewport.offset.y), width,
+            height, 0.0f, 1.0f});
     command->SetScissorWithCount(viewport);
     const auto layout = s.layout->GetHandle();
     command->BindDescriptorSets(Graphics, layout, 0, frame.set->GetHandle());
@@ -833,8 +918,11 @@ void PbrForwardRenderer::DrawScene(VulkanCommandBuffer* command, uint32_t slot, 
     {
         const auto& geometry = s.scene.geometry[instance.geometry];
         command->BindPipeline(Graphics, s.pipelines[primitive.pipeline]->GetHandle());
-        command->BindDescriptorSets(Graphics, layout, 1, s.scene.materials[primitive.material].set->GetHandle());
-        command->PushConstants(layout, vk::ShaderStageFlagBits::eVertex, 0, sizeof(ObjectUniform), &instance.transform);
+        command->BindDescriptorSets(
+            Graphics, layout, 1, s.scene.materials[primitive.material].set->GetHandle());
+        command->PushConstants(
+            layout, vk::ShaderStageFlagBits::eVertex, 0, sizeof(ObjectUniform),
+            &instance.transform);
         command->BindVertexBuffers(0, geometry.vertices->GetHandle(), vk::DeviceSize{0});
         command->BindIndexBuffer(geometry.indices->GetHandle(), 0, vk::IndexType::eUint32);
         command->DrawIndexed(primitive.indexCount, 1, primitive.firstIndex, 0, 0);
@@ -848,7 +936,8 @@ void PbrForwardRenderer::DrawScene(VulkanCommandBuffer* command, uint32_t slot, 
     std::vector<TransparentDraw> transparent;
     for (const auto& instance : s.scene.instances)
     {
-        const auto viewDepth = worldToView.row(2).cast<double>() * instance.transform.model.cast<double>();
+        const auto viewDepth =
+            worldToView.row(2).cast<double>() * instance.transform.model.cast<double>();
         for (const auto& primitive : s.scene.geometry[instance.geometry].primitives)
         {
             if (primitive.blendCenter)
@@ -869,9 +958,11 @@ void PbrForwardRenderer::DrawScene(VulkanCommandBuffer* command, uint32_t slot, 
     }
     command->EndRendering();
 
-    command->ImageMemoryBarrier(sceneColor->GetImage()->GetHandle(), sceneColor->GetSubresourceRange(),
+    command->ImageMemoryBarrier(
+        sceneColor->GetImage()->GetHandle(), sceneColor->GetSubresourceRange(),
         Layout::eColorAttachmentOptimal, Layout::eShaderReadOnlyOptimal,
-        Stage::eColorAttachmentOutput, Access::eColorAttachmentWrite, Stage::eFragmentShader, Access::eShaderSampledRead);
+        Stage::eColorAttachmentOutput, Access::eColorAttachmentWrite, Stage::eFragmentShader,
+        Access::eShaderSampledRead);
 }
 
 void PbrForwardRenderer::DrawDisplay(VulkanCommandBuffer* command, uint32_t slot)
@@ -879,9 +970,12 @@ void PbrForwardRenderer::DrawDisplay(VulkanCommandBuffer* command, uint32_t slot
     auto& s = *m_state;
     const vk::Rect2D area{{0, 0}, s.extent};
     command->BindPipeline(Graphics, s.displayPipeline->GetHandle());
-    command->BindDescriptorSets(Graphics, s.displayLayout->GetHandle(), 0, s.frames[slot].displaySet->GetHandle());
-    command->SetViewportWithCount(vk::Viewport{0.0f, 0.0f, static_cast<float>(s.extent.width),
-                                              static_cast<float>(s.extent.height), 0.0f, 1.0f});
+    command->BindDescriptorSets(
+        Graphics, s.displayLayout->GetHandle(), 0, s.frames[slot].displaySet->GetHandle());
+    command->SetViewportWithCount(
+        vk::Viewport{
+            0.0f, 0.0f, static_cast<float>(s.extent.width), static_cast<float>(s.extent.height),
+            0.0f, 1.0f});
     command->SetScissorWithCount(area);
     command->Draw(3, 1, 0, 0);
 }

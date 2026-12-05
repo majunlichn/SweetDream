@@ -38,7 +38,8 @@ template <typename... Args>
 void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
 {
     // Import also works in standalone callers that have not initialized framework logging.
-    auto* logger = rad::LogManager::Instance().IsInitialized() ? GetLogger() : spdlog::default_logger_raw();
+    auto* logger =
+        rad::LogManager::Instance().IsInitialized() ? GetLogger() : spdlog::default_logger_raw();
     if (logger)
     {
         SPDLOG_LOGGER_WARN(logger, message, std::forward<Args>(args)...);
@@ -53,10 +54,9 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
 [[nodiscard]] rad::Matrix4f ToMatrix(const aiMatrix4x4& matrix, float scale)
 {
     rad::Matrix4f local;
-    local << matrix.a1, matrix.a2, matrix.a3, matrix.a4 * scale,
-             matrix.b1, matrix.b2, matrix.b3, matrix.b4 * scale,
-             matrix.c1, matrix.c2, matrix.c3, matrix.c4 * scale,
-             matrix.d1, matrix.d2, matrix.d3, matrix.d4;
+    local << matrix.a1, matrix.a2, matrix.a3, matrix.a4 * scale, matrix.b1, matrix.b2, matrix.b3,
+        matrix.b4 * scale, matrix.c1, matrix.c2, matrix.c3, matrix.c4 * scale, matrix.d1, matrix.d2,
+        matrix.d3, matrix.d4;
     return local;
 }
 
@@ -73,7 +73,8 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
         image->m_sourceType = ImageSourceType::Encoded;
         const auto* bytes = reinterpret_cast<const std::byte*>(source.pcData);
         image->m_bytes.assign(bytes, bytes + source.mWidth);
-        const std::string_view hint(source.achFormatHint,
+        const std::string_view hint(
+            source.achFormatHint,
             std::find(std::begin(source.achFormatHint), std::end(source.achFormatHint), '\0'));
         if (hint == "jpg" || hint == "jpeg")
         {
@@ -98,7 +99,8 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
         for (std::size_t i = 0; i < count; ++i)
         {
             const auto& pixel = source.pcData[i];
-            image->m_bytes.insert(image->m_bytes.end(),
+            image->m_bytes.insert(
+                image->m_bytes.end(),
                 {std::byte{pixel.r}, std::byte{pixel.g}, std::byte{pixel.b}, std::byte{pixel.a}});
         }
     }
@@ -109,10 +111,14 @@ void Warn(spdlog::format_string_t<Args...> message, Args&&... args)
 {
     switch (mode)
     {
-    case aiTextureMapMode_Wrap: return TextureWrap::Repeat;
-    case aiTextureMapMode_Clamp: return TextureWrap::ClampToEdge;
-    case aiTextureMapMode_Mirror: return TextureWrap::MirroredRepeat;
-    default: return std::nullopt;
+    case aiTextureMapMode_Wrap:
+        return TextureWrap::Repeat;
+    case aiTextureMapMode_Clamp:
+        return TextureWrap::ClampToEdge;
+    case aiTextureMapMode_Mirror:
+        return TextureWrap::MirroredRepeat;
+    default:
+        return std::nullopt;
     }
 }
 
@@ -127,9 +133,12 @@ void ReadTextureFilters(const aiMaterial& source, aiTextureType type, SamplerDes
     {
         // glTF sampler values mirror the OpenGL filter enums.
         sampler.m_minFilter = filter == 9728 || filter == 9984 || filter == 9986
-            ? TextureFilter::Nearest : TextureFilter::Linear;
-        sampler.m_mipFilter = filter == 9728 || filter == 9729 ? TextureMipFilter::None :
-            (filter == 9984 || filter == 9985 ? TextureMipFilter::Nearest : TextureMipFilter::Linear);
+                                  ? TextureFilter::Nearest
+                                  : TextureFilter::Linear;
+        sampler.m_mipFilter = filter == 9728 || filter == 9729
+                                  ? TextureMipFilter::None
+                                  : (filter == 9984 || filter == 9985 ? TextureMipFilter::Nearest
+                                                                      : TextureMipFilter::Linear);
     }
 }
 
@@ -137,7 +146,10 @@ class MaterialReader
 {
 public:
     MaterialReader(const aiScene& source, const rad::FilePath& modelPath, bool gltf) :
-        m_source(source), m_modelPath(modelPath), m_directory(modelPath.parent_path()), m_gltf(gltf)
+        m_source(source),
+        m_modelPath(modelPath),
+        m_directory(modelPath.parent_path()),
+        m_gltf(gltf)
     {
     }
 
@@ -192,20 +204,24 @@ public:
         }
 
         const auto select = [&source](aiTextureType preferred, aiTextureType fallback)
-        {
-            return source.GetTextureCount(preferred) != 0 ? preferred : fallback;
-        };
+        { return source.GetTextureCount(preferred) != 0 ? preferred : fallback; };
         const auto normal = select(aiTextureType_NORMAL_CAMERA, aiTextureType_NORMALS);
-        const auto occlusion = m_gltf ? select(aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP) :
-            aiTextureType_AMBIENT_OCCLUSION;
+        const auto occlusion = m_gltf
+                                   ? select(aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP)
+                                   : aiTextureType_AMBIENT_OCCLUSION;
         // Older Assimp versions use the generic UNKNOWN slot for glTF's packed map.
-        constexpr auto packed = std::pair{AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE}.first;
+        constexpr auto packed =
+            std::pair{AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE}.first;
         const std::array slots{
-            std::pair{select(aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE), &material->m_baseColorTexture},
+            std::pair{
+                select(aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE),
+                &material->m_baseColorTexture},
             std::pair{packed, &material->m_metallicRoughnessTexture},
             std::pair{normal, &material->m_normalTexture},
             std::pair{occlusion, &material->m_occlusionTexture},
-            std::pair{select(aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE), &material->m_emissiveTexture},
+            std::pair{
+                select(aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE),
+                &material->m_emissiveTexture},
         };
         for (const auto& [type, slot] : slots)
         {
@@ -225,13 +241,16 @@ public:
     }
 
 private:
-    [[nodiscard]] SceneResult<TextureBinding> ReadBinding(const aiMaterial& source, aiTextureType type)
+    [[nodiscard]] SceneResult<TextureBinding> ReadBinding(
+        const aiMaterial& source, aiTextureType type)
     {
         aiString path;
         aiTextureMapping mapping = aiTextureMapping_UV;
         unsigned int uv = 0;
-        aiTextureMapMode wrap[3] = {aiTextureMapMode_Wrap, aiTextureMapMode_Wrap, aiTextureMapMode_Wrap};
-        if (source.GetTexture(type, 0, &path, &mapping, &uv, nullptr, nullptr, wrap) != AI_SUCCESS ||
+        aiTextureMapMode wrap[3] = {
+            aiTextureMapMode_Wrap, aiTextureMapMode_Wrap, aiTextureMapMode_Wrap};
+        if (source.GetTexture(type, 0, &path, &mapping, &uv, nullptr, nullptr, wrap) !=
+                AI_SUCCESS ||
             path.length == 0)
         {
             return Fail(Error::InvalidTexture, "Texture slot has no image reference");
@@ -240,16 +259,19 @@ private:
         const auto wrapV = ToWrap(wrap[1]);
         if (mapping != aiTextureMapping_UV || !wrapU || !wrapV)
         {
-            return Fail(Error::InvalidTexture, "Unsupported texture mapping or wrap mode: " +
-                std::string(path.C_Str()));
+            return Fail(
+                Error::InvalidTexture,
+                "Unsupported texture mapping or wrap mode: " + std::string(path.C_Str()));
         }
         aiUVTransform transform;
         if (source.Get(AI_MATKEY_UVTRANSFORM(type, 0), transform) == AI_SUCCESS &&
             (transform.mTranslation.x != 0 || transform.mTranslation.y != 0 ||
              transform.mScaling.x != 1 || transform.mScaling.y != 1 || transform.mRotation != 0))
         {
-            Warn("Ignoring unsupported UV transform on {} texture '{}' in material '{}' from '{}'",
-                aiTextureTypeToString(type), path.C_Str(), source.GetName().C_Str(), rad::ToUtf8(m_modelPath));
+            Warn(
+                "Ignoring unsupported UV transform on {} texture '{}' in material '{}' from '{}'",
+                aiTextureTypeToString(type), path.C_Str(), source.GetName().C_Str(),
+                rad::ToUtf8(m_modelPath));
         }
         auto image = ReadImage(path.C_Str());
         if (!image)
@@ -271,22 +293,27 @@ private:
             const auto [ptr, error] = std::from_chars(reference.data() + 1, end, index);
             if (error != std::errc{} || ptr != end || index >= m_source.mNumTextures)
             {
-                return Fail(Error::InvalidTexture, "Invalid embedded texture reference: " + reference);
+                return Fail(
+                    Error::InvalidTexture, "Invalid embedded texture reference: " + reference);
             }
             image = m_source.mTextures[index];
         }
         else
         {
-            if (m_gltf && (reference.find("://") != std::string::npos || reference.starts_with("//")))
+            if (m_gltf &&
+                (reference.find("://") != std::string::npos || reference.starts_with("//")))
             {
-                return Fail(Error::InvalidTexture, "Only local external texture paths are supported: " + reference);
+                return Fail(
+                    Error::InvalidTexture,
+                    "Only local external texture paths are supported: " + reference);
             }
             // Some Assimp importers reference embedded images by filename instead of *index.
             image = m_source.GetEmbeddedTexture(reference.c_str());
             if (image && reference != image->mFilename.C_Str())
             {
-                Warn("Texture '{}' in '{}' matched embedded image '{}' by filename only",
-                    reference, rad::ToUtf8(m_modelPath), image->mFilename.C_Str());
+                Warn(
+                    "Texture '{}' in '{}' matched embedded image '{}' by filename only", reference,
+                    rad::ToUtf8(m_modelPath), image->mFilename.C_Str());
             }
         }
         if (image)
@@ -312,7 +339,8 @@ private:
         }
         if (m_gltf && reference.find('%') != std::string::npos)
         {
-            Warn("External texture URI '{}' in '{}' is used as a local path without percent decoding",
+            Warn(
+                "External texture URI '{}' in '{}' is used as a local path without percent decoding",
                 reference, rad::ToUtf8(m_modelPath));
         }
         auto asset = ImageAsset::Create();
@@ -330,8 +358,8 @@ private:
     std::unordered_map<rad::FilePath, rad::Ref<ImageAsset>> m_external;
 }; // class MaterialReader
 
-[[nodiscard]] SceneResult<rad::Ref<Mesh>> ReadMesh(const aiMesh& source, float scale,
-    const std::vector<rad::Ref<Material>>& materials)
+[[nodiscard]] SceneResult<rad::Ref<Mesh>> ReadMesh(
+    const aiMesh& source, float scale, const std::vector<rad::Ref<Material>>& materials)
 {
     if (!source.HasPositions() || !source.HasFaces())
     {
@@ -345,9 +373,18 @@ private:
     mesh->m_name = source.mName.C_Str();
     const auto count = source.mNumVertices;
     mesh->m_positions.reserve(count);
-    if (source.HasNormals()) mesh->m_normals.reserve(count);
-    if (source.HasNormals() && source.HasTangentsAndBitangents()) mesh->m_tangents.reserve(count);
-    if (source.HasVertexColors(0)) mesh->m_colors.reserve(count);
+    if (source.HasNormals())
+    {
+        mesh->m_normals.reserve(count);
+    }
+    if (source.HasNormals() && source.HasTangentsAndBitangents())
+    {
+        mesh->m_tangents.reserve(count);
+    }
+    if (source.HasVertexColors(0))
+    {
+        mesh->m_colors.reserve(count);
+    }
     for (unsigned int i = 0; i < count; ++i)
     {
         mesh->m_positions.push_back(ToVector(source.mVertices[i]) * scale);
@@ -359,7 +396,8 @@ private:
                 const auto tangent = ToVector(source.mTangents[i]);
                 const auto bitangent = ToVector(source.mBitangents[i]);
                 const auto sign = mesh->m_normals.back().cross(tangent).dot(bitangent);
-                mesh->m_tangents.emplace_back(tangent.x(), tangent.y(), tangent.z(),
+                mesh->m_tangents.emplace_back(
+                    tangent.x(), tangent.y(), tangent.z(),
                     std::isfinite(sign) ? (sign < 0.0f ? -1.0f : 1.0f) : sign);
             }
         }
@@ -388,7 +426,8 @@ private:
         return Fail(Error::InvalidMesh, "Mesh positions are not finite after unit conversion");
     }
 
-    const bool polygons = std::any_of(source.mFaces, source.mFaces + source.mNumFaces,
+    const bool polygons = std::any_of(
+        source.mFaces, source.mFaces + source.mNumFaces,
         [](const aiFace& face) { return face.mNumIndices > 3; });
     std::array<MeshPrimitive, 3> primitives;
     primitives[0].m_topology = MeshTopology::PointList;
@@ -402,7 +441,8 @@ private:
             return Fail(Error::InvalidMesh, "Mesh contains an empty face");
         }
         auto& primitive = primitives[std::min(face.mNumIndices, 3u) - 1];
-        primitive.m_indices.insert(primitive.m_indices.end(), face.mIndices, face.mIndices + face.mNumIndices);
+        primitive.m_indices.insert(
+            primitive.m_indices.end(), face.mIndices, face.mIndices + face.mNumIndices);
         if (polygons && face.mNumIndices >= 3)
         {
             primitive.m_faceVertexCounts.push_back(face.mNumIndices);
@@ -419,8 +459,9 @@ private:
     return rad::Success(std::move(mesh));
 }
 
-[[nodiscard]] SceneResult<rad::Matrix4f> MakeComponentPose(const aiVector3D& position, float scale,
-    const aiVector3D* direction, const aiVector3D* up, Error error)
+[[nodiscard]] SceneResult<rad::Matrix4f> MakeComponentPose(
+    const aiVector3D& position, float scale, const aiVector3D* direction, const aiVector3D* up,
+    Error error)
 {
     rad::Matrix4f pose = rad::Matrix4f::Identity();
     pose.topRightCorner<3, 1>() = ToVector(position) * scale;
@@ -431,8 +472,8 @@ private:
         {
             return Fail(error, "Invalid component forward direction");
         }
-        const rad::Vector3f right = up ? forward.cross(ToVector(*up)).stableNormalized() :
-            forward.unitOrthogonal();
+        const rad::Vector3f right =
+            up ? forward.cross(ToVector(*up)).stableNormalized() : forward.unitOrthogonal();
         if (!right.allFinite() || right.isZero())
         {
             return Fail(error, "Invalid component up direction");
@@ -445,8 +486,9 @@ private:
 }
 
 template <typename T>
-SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
-    T component, std::optional<T> SceneNode::*member, const rad::Matrix4f& pose)
+SceneResult<void> AttachComponent(
+    Scene& scene, const rad::Ref<SceneNode>& node, T component,
+    std::optional<T> SceneNode::* member, const rad::Matrix4f& pose)
 {
     if (pose == rad::Matrix4f::Identity() && !(node.get()->*member))
     {
@@ -464,8 +506,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
     return rad::Success();
 }
 
-[[nodiscard]] SceneResult<Camera> ReadCamera(const aiCamera& source, std::string_view format,
-    float metersPerUnit)
+[[nodiscard]] SceneResult<Camera> ReadCamera(
+    const aiCamera& source, std::string_view format, float metersPerUnit)
 {
     Camera camera;
     if (source.mAspect != 0.0f)
@@ -482,8 +524,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
     if (source.mOrthographicWidth != 0.0f)
     {
         camera.m_type = CameraType::Orthographic;
-        camera.m_orthographicHeight = 2.0f * source.mOrthographicWidth *
-            metersPerUnit / camera.m_aspectRatio;
+        camera.m_orthographicHeight =
+            2.0f * source.mOrthographicWidth * metersPerUnit / camera.m_aspectRatio;
     }
     else
     {
@@ -506,8 +548,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
     return rad::Success(camera);
 }
 
-[[nodiscard]] SceneResult<rad::Ref<Scene>> Convert(const aiScene& source, const rad::FilePath& path,
-    const SceneImporter::Options& options)
+[[nodiscard]] SceneResult<rad::Ref<Scene>> Convert(
+    const aiScene& source, const rad::FilePath& path, const SceneImporter::Options& options)
 {
     auto scene = Scene::Create();
     aiString format;
@@ -524,8 +566,10 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         auto material = reader.Read(*source.mMaterials[i]);
         if (!material)
         {
-            return Fail(material.error().m_code, "Material '" + std::string(source.mMaterials[i]->GetName().C_Str()) +
-                "': " + material.error().m_message);
+            return Fail(
+                material.error().m_code, "Material '" +
+                                             std::string(source.mMaterials[i]->GetName().C_Str()) +
+                                             "': " + material.error().m_message);
         }
         materials.push_back(std::move(material).value());
     }
@@ -536,7 +580,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         auto mesh = ReadMesh(*source.mMeshes[i], options.metersPerUnit, materials);
         if (!mesh)
         {
-            return Fail(mesh.error().m_code, "Mesh " + std::to_string(i) + ": " + mesh.error().m_message);
+            return Fail(
+                mesh.error().m_code, "Mesh " + std::to_string(i) + ": " + mesh.error().m_message);
         }
         meshes.push_back(std::move(mesh).value());
     }
@@ -556,10 +601,13 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         }
         const auto& node = created.value();
         node->m_name = input->mName.C_Str();
-        auto transform = scene->SetLocalTransform(node, ToMatrix(input->mTransformation, options.metersPerUnit));
+        auto transform =
+            scene->SetLocalTransform(node, ToMatrix(input->mTransformation, options.metersPerUnit));
         if (!transform)
         {
-            return Fail(transform.error().m_code, "Node '" + node->m_name + "': " + transform.error().m_message);
+            return Fail(
+                transform.error().m_code,
+                "Node '" + node->m_name + "': " + transform.error().m_message);
         }
         node->m_meshes.reserve(input->mNumMeshes);
         for (unsigned int i = 0; i < input->mNumMeshes; ++i)
@@ -570,7 +618,9 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
             }
             else
             {
-                return Fail(Error::InvalidReference, "Node '" + node->m_name + "' references an invalid mesh");
+                return Fail(
+                    Error::InvalidReference,
+                    "Node '" + node->m_name + "' references an invalid mesh");
             }
         }
         if (source.mNumCameras || source.mNumLights)
@@ -599,18 +649,22 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         auto camera = ReadCamera(input, importerFormat, options.metersPerUnit);
         if (!camera)
         {
-            Warn("Skipping camera '{}' in '{}': {} (source near={}, far={})", name, rad::ToUtf8(path),
-                camera.error().m_message, input.mClipPlaneNear, input.mClipPlaneFar);
+            Warn(
+                "Skipping camera '{}' in '{}': {} (source near={}, far={})", name,
+                rad::ToUtf8(path), camera.error().m_message, input.mClipPlaneNear,
+                input.mClipPlaneFar);
             continue;
         }
-        auto pose = MakeComponentPose(input.mPosition, options.metersPerUnit, &input.mLookAt,
-                                      &input.mUp, Error::InvalidCamera);
+        auto pose = MakeComponentPose(
+            input.mPosition, options.metersPerUnit, &input.mLookAt, &input.mUp,
+            Error::InvalidCamera);
         if (!pose)
         {
             return Fail(Error::InvalidCamera, "Camera '" + name + "': " + pose.error().m_message);
         }
-        if (auto result = AttachComponent(*scene, node->second.second, camera.value(),
-                                          &SceneNode::m_camera, pose.value()); !result)
+        if (auto result = AttachComponent(
+                *scene, node->second.second, camera.value(), &SceneNode::m_camera, pose.value());
+            !result)
         {
             return rad::Failure(std::move(result).error());
         }
@@ -621,9 +675,15 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         Light light;
         switch (input.mType)
         {
-        case aiLightSource_DIRECTIONAL: light.m_type = LightType::Directional; break;
-        case aiLightSource_POINT: light.m_type = LightType::Point; break;
-        case aiLightSource_SPOT: light.m_type = LightType::Spot; break;
+        case aiLightSource_DIRECTIONAL:
+            light.m_type = LightType::Directional;
+            break;
+        case aiLightSource_POINT:
+            light.m_type = LightType::Point;
+            break;
+        case aiLightSource_SPOT:
+            light.m_type = LightType::Spot;
+            break;
         default:
             Warn("Skipping unsupported light '{}' in '{}'", input.mName.C_Str(), rad::ToUtf8(path));
             continue;
@@ -649,12 +709,15 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
             light.m_range = range * options.metersPerUnit;
             if (!std::isfinite(light.m_range))
             {
-                return Fail(Error::InvalidLight, "Light '" + name + "' range is not representable after unit conversion");
+                return Fail(
+                    Error::InvalidLight,
+                    "Light '" + name + "' range is not representable after unit conversion");
             }
         }
         const bool oriented = light.m_type != LightType::Point;
         const auto up = ToVector(input.mUp);
-        const auto pose = MakeComponentPose(light.m_type == LightType::Directional ? aiVector3D{} : input.mPosition,
+        const auto pose = MakeComponentPose(
+            light.m_type == LightType::Directional ? aiVector3D{} : input.mPosition,
             options.metersPerUnit, oriented ? &input.mDirection : nullptr,
             oriented && !ToVector(input.mDirection).cross(up).isZero() ? &input.mUp : nullptr,
             Error::InvalidLight);
@@ -662,7 +725,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
         {
             return Fail(Error::InvalidLight, "Light '" + name + "': " + pose.error().m_message);
         }
-        if (auto result = AttachComponent(*scene, parent, light, &SceneNode::m_light, pose.value()); !result)
+        if (auto result = AttachComponent(*scene, parent, light, &SceneNode::m_light, pose.value());
+            !result)
         {
             return rad::Failure(std::move(result).error());
         }
@@ -680,7 +744,8 @@ SceneResult<void> AttachComponent(Scene& scene, const rad::Ref<SceneNode>& node,
 
 } // namespace
 
-SceneResult<rad::Ref<Scene>> SceneImporter::Import(const rad::FilePath& path, const Options& options)
+SceneResult<rad::Ref<Scene>> SceneImporter::Import(
+    const rad::FilePath& path, const Options& options)
 {
     if (path.empty())
     {
@@ -706,7 +771,8 @@ SceneResult<rad::Ref<Scene>> SceneImporter::Import(const rad::FilePath& path, co
     const aiScene* source = importer.ReadFile(filename, flags);
     if (!source)
     {
-        if (std::filesystem::status(absolutePath, error).type() == std::filesystem::file_type::not_found)
+        if (std::filesystem::status(absolutePath, error).type() ==
+            std::filesystem::file_type::not_found)
         {
             return Fail(Error::ImportFailed, "File not found");
         }

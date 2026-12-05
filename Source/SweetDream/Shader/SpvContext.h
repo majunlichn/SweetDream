@@ -29,10 +29,11 @@ enum class SpvDisassembleOptions : uint32_t
     ShowByteOffset = SPV_BINARY_TO_TEXT_OPTION_SHOW_BYTE_OFFSET,
     NoHeader = SPV_BINARY_TO_TEXT_OPTION_NO_HEADER,
     FriendlyNames = SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES,
-    Comments = SPV_BIT(7),              // SPV_BINARY_TO_TEXT_OPTION_COMMENT (v2022.x+)
-    NestedIndent = SPV_BIT(8),          // SPV_BINARY_TO_TEXT_OPTION_NESTED_INDENT (v2024.3+)
-    ReorderBlocks = SPV_BIT(9),         // SPV_BINARY_TO_TEXT_OPTION_REORDER_BLOCKS (v2024.3+)
-    HandleUnknownOpcodes = SPV_BIT(10), // SPV_BINARY_TO_TEXT_OPTION_HANDLE_UNKNOWN_OPCODES (v2025.4+)
+    Comments = SPV_BIT(7),      // SPV_BINARY_TO_TEXT_OPTION_COMMENT (v2022.x+)
+    NestedIndent = SPV_BIT(8),  // SPV_BINARY_TO_TEXT_OPTION_NESTED_INDENT (v2024.3+)
+    ReorderBlocks = SPV_BIT(9), // SPV_BINARY_TO_TEXT_OPTION_REORDER_BLOCKS (v2024.3+)
+    HandleUnknownOpcodes =
+        SPV_BIT(10), // SPV_BINARY_TO_TEXT_OPTION_HANDLE_UNKNOWN_OPCODES (v2025.4+)
 
     Default = SPV_BINARY_TO_TEXT_OPTION_NONE,
 };
@@ -45,18 +46,17 @@ enum class SpvAssembleOptions : uint32_t
     Default = SPV_TEXT_TO_BINARY_OPTION_NONE,
 };
 
-[[nodiscard]] constexpr SpvDisassembleOptions operator|(SpvDisassembleOptions lhs,
-                                                        SpvDisassembleOptions rhs) noexcept
+[[nodiscard]] constexpr SpvDisassembleOptions operator|(
+    SpvDisassembleOptions lhs, SpvDisassembleOptions rhs) noexcept
 {
-    return static_cast<SpvDisassembleOptions>(static_cast<uint32_t>(lhs) |
-                                              static_cast<uint32_t>(rhs));
+    return static_cast<SpvDisassembleOptions>(
+        static_cast<uint32_t>(lhs) | static_cast<uint32_t>(rhs));
 }
 
-[[nodiscard]] constexpr SpvAssembleOptions operator|(SpvAssembleOptions lhs,
-                                                     SpvAssembleOptions rhs) noexcept
+[[nodiscard]] constexpr SpvAssembleOptions operator|(
+    SpvAssembleOptions lhs, SpvAssembleOptions rhs) noexcept
 {
-    return static_cast<SpvAssembleOptions>(static_cast<uint32_t>(lhs) |
-                                           static_cast<uint32_t>(rhs));
+    return static_cast<SpvAssembleOptions>(static_cast<uint32_t>(lhs) | static_cast<uint32_t>(rhs));
 }
 
 class SpvContext : public rad::RefCounted<SpvContext>
@@ -70,10 +70,9 @@ public:
 
     [[nodiscard]] spv_target_env GetTargetEnv() const noexcept;
 
-    [[nodiscard]] rad::Result<void, SpvError> Validate(const uint32_t* binary,
-                                                       size_t wordCount) const;
     [[nodiscard]] rad::Result<void, SpvError> Validate(
-        rad::Span<const uint32_t> binary) const;
+        const uint32_t* binary, size_t wordCount) const;
+    [[nodiscard]] rad::Result<void, SpvError> Validate(rad::Span<const uint32_t> binary) const;
 
     [[nodiscard]] rad::Result<std::string, SpvError> Disassemble(
         const uint32_t* binary, size_t wordCount,
@@ -83,8 +82,7 @@ public:
         SpvDisassembleOptions options = SpvDisassembleOptions::Default) const;
 
     [[nodiscard]] rad::Result<std::vector<uint32_t>, SpvError> Assemble(
-        std::string_view assembly,
-        SpvAssembleOptions options = SpvAssembleOptions::Default) const;
+        std::string_view assembly, SpvAssembleOptions options = SpvAssembleOptions::Default) const;
 
     [[nodiscard]] rad::Result<std::string, SpvError> ValidateAndDisassemble(
         rad::Span<const uint32_t> binary,

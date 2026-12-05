@@ -41,14 +41,16 @@ struct FrameData
 class Renderer
 {
 public:
-    Renderer(sd::VulkanDevice* device, EffectConfig config, CompiledShaders shaders,
-             uint32_t frameSlotCount);
+    Renderer(
+        sd::VulkanDevice* device, EffectConfig config, CompiledShaders shaders,
+        uint32_t frameSlotCount);
 
     // Caller must wait for all previous rendering before resizing or destroying.
     void Resize(vk::Extent2D extent, vk::Format screenFormat);
     // The frame slot must be idle; screen must already be a color attachment.
-    void Render(sd::VulkanCommandBuffer* command, sd::VulkanImageView* screen,
-                uint32_t frameSlot, const FrameData& frame);
+    void Render(
+        sd::VulkanCommandBuffer* command, sd::VulkanImageView* screen, uint32_t frameSlot,
+        const FrameData& frame);
 
 private:
     struct RenderTarget

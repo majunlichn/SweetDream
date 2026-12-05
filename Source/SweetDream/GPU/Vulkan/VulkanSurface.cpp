@@ -7,15 +7,14 @@
 namespace sd
 {
 
-rad::Ref<VulkanSurface> VulkanSurface::Create(rad::Ref<VulkanInstance> instance,
-                                              vk::SurfaceKHR surface)
+rad::Ref<VulkanSurface> VulkanSurface::Create(
+    rad::Ref<VulkanInstance> instance, vk::SurfaceKHR surface)
 {
     return rad::Ref<VulkanSurface>{new VulkanSurface(std::move(instance), surface)};
 }
 
 VulkanSurface::VulkanSurface(
-    rad::Ref<VulkanInstance> instance,
-    const vk::DisplaySurfaceCreateInfoKHR& createInfo) :
+    rad::Ref<VulkanInstance> instance, const vk::DisplaySurfaceCreateInfoKHR& createInfo) :
     m_instance(std::move(instance))
 {
     if (!m_instance)

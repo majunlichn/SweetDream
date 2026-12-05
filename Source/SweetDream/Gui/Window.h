@@ -22,8 +22,8 @@ public:
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    [[nodiscard]] virtual bool Create(const char* title, int width, int height,
-                                      SDL_WindowFlags flags = 0);
+    [[nodiscard]] virtual bool Create(
+        const char* title, int width, int height, SDL_WindowFlags flags = 0);
     // Destroy API presentation resources (such as Vulkan swapchains and surfaces)
     // before destroying their native window. Derived windows that own GPU
     // resources must override this and release them first.

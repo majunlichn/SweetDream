@@ -45,11 +45,8 @@ struct AspectPreset
 };
 
 constexpr AspectPreset AspectPresets[] = {
-    {"Auto", 0.0f},
-    {"1:1", 1.0f},
-    {"4:3", 4.0f / 3.0f},
-    {"16:9", 16.0f / 9.0f},
-    {"21:9", 21.0f / 9.0f},
+    {"Auto", 0.0f},         {"1:1", 1.0f},          {"4:3", 4.0f / 3.0f},
+    {"16:9", 16.0f / 9.0f}, {"21:9", 21.0f / 9.0f},
 };
 
 vk::Rect2D FitCameraViewport(vk::Extent2D extent, float ratio)
@@ -68,8 +65,10 @@ vk::Rect2D FitCameraViewport(vk::Extent2D extent, float ratio)
             fitted.height = std::max(1u, static_cast<uint32_t>(std::round(width / ratio)));
         }
     }
-    return {{static_cast<int32_t>((extent.width - fitted.width) / 2),
-             static_cast<int32_t>((extent.height - fitted.height) / 2)}, fitted};
+    return {
+        {static_cast<int32_t>((extent.width - fitted.width) / 2),
+         static_cast<int32_t>((extent.height - fitted.height) / 2)},
+        fitted};
 }
 
 enum class DragAction
@@ -88,12 +87,16 @@ constexpr Uint8 GetDragButton(DragAction action)
     switch (action)
     {
     case DragAction::Orbit:
-    case DragAction::TouchLook: return SDL_BUTTON_LEFT;
+    case DragAction::TouchLook:
+        return SDL_BUTTON_LEFT;
     case DragAction::Pan:
-    case DragAction::MouseLook: return SDL_BUTTON_RIGHT;
-    case DragAction::Zoom: return SDL_BUTTON_MIDDLE;
+    case DragAction::MouseLook:
+        return SDL_BUTTON_RIGHT;
+    case DragAction::Zoom:
+        return SDL_BUTTON_MIDDLE;
     case DragAction::ContinuousLook:
-    case DragAction::None: return 0;
+    case DragAction::None:
+        return 0;
     }
     return 0;
 }
@@ -119,8 +122,9 @@ void SDLCALL OpenDialogFinished(void* userdata, const char* const* files, int) n
 class ModelViewer final : public Application
 {
 public:
-    ModelViewer(rad::FilePath initialModel, uint32_t frameLimit)
-        : m_pendingModel(std::move(initialModel)), m_framesRemaining(frameLimit)
+    ModelViewer(rad::FilePath initialModel, uint32_t frameLimit) :
+        m_pendingModel(std::move(initialModel)),
+        m_framesRemaining(frameLimit)
     {
     }
 
@@ -140,8 +144,10 @@ protected:
             windowSize = largerSize;
         }
         m_window = rad::Ref<VulkanWindow>{new VulkanWindow};
-        if (!m_window->Create("ModelViewer", windowSize.x, windowSize.y,
-                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY) || !RegisterEventHandler(m_window))
+        if (!m_window->Create(
+                "ModelViewer", windowSize.x, windowSize.y,
+                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY) ||
+            !RegisterEventHandler(m_window))
         {
             throw std::runtime_error("Failed to create/register the ModelViewer window");
         }
@@ -149,37 +155,39 @@ protected:
         {
             SD_LOG(warn, "Could not set the ModelViewer window aspect ratio: {}", SDL_GetError());
         }
-        auto instance = VulkanInstance::Create("ModelViewer", VK_MAKE_API_VERSION(0, 1, 0, 0),
-            "SweetDream", VK_MAKE_API_VERSION(0, 0, 0, 0), GetVulkanInstanceExtensions());
+        auto instance = VulkanInstance::Create(
+            "ModelViewer", VK_MAKE_API_VERSION(0, 1, 0, 0), "SweetDream",
+            VK_MAKE_API_VERSION(0, 0, 0, 0), GetVulkanInstanceExtensions());
         if (!instance || !m_window->CreateVulkanSurface(instance))
         {
             throw std::runtime_error("Failed to create the ModelViewer Vulkan instance/surface");
         }
         const auto& devices = instance->GetPhysicalDevices();
-        const auto selected = std::ranges::find_if(devices, [this](vk::PhysicalDevice device)
-        {
-            return m_window->CanPresent(device);
-        });
+        const auto selected = std::ranges::find_if(
+            devices, [this](vk::PhysicalDevice device) { return m_window->CanPresent(device); });
         if (selected == devices.end())
         {
             throw std::runtime_error("No Vulkan device can present to the ModelViewer window");
         }
-        if (!m_window->SetDevice(rad::Ref<VulkanDevice>{
-                new VulkanDevice(instance, *selected, m_window->GetVulkanSurface()->GetHandle())}))
+        if (!m_window->SetDevice(
+                rad::Ref<VulkanDevice>{new VulkanDevice(
+                    instance, *selected, m_window->GetVulkanSurface()->GetHandle())}))
         {
             throw std::runtime_error("Failed to bind the ModelViewer Vulkan device");
         }
         const auto result = m_window->CreateSwapchain({.preferSrgb = true});
         if (result != vk::Result::eSuccess)
         {
-            throw std::runtime_error("Failed to create ModelViewer swapchain: " + vk::to_string(result));
+            throw std::runtime_error(
+                "Failed to create ModelViewer swapchain: " + vk::to_string(result));
         }
         auto* device = m_window->GetDevice();
         const uint32_t frameSlotCount = m_window->GetMaxFrameLag();
         m_renderer = std::make_unique<PbrForwardRenderer>(device, frameSlotCount);
-        const auto commandPool = device->CreateCommandPool(VulkanQueueFamily::Graphics,
-            vk::CommandPoolCreateFlagBits::eResetCommandBuffer);
-        m_commands = commandPool->AllocateCommandBuffers(vk::CommandBufferLevel::ePrimary, frameSlotCount);
+        const auto commandPool = device->CreateCommandPool(
+            VulkanQueueFamily::Graphics, vk::CommandPoolCreateFlagBits::eResetCommandBuffer);
+        m_commands =
+            commandPool->AllocateCommandBuffers(vk::CommandBufferLevel::ePrimary, frameSlotCount);
         UpdateRenderTargets();
         if (!m_gui.Init(m_window.get()))
         {
@@ -207,8 +215,9 @@ protected:
                 return true;
             }
         }
-        if (!continuousLook || (event.type != SDL_EVENT_MOUSE_MOTION && event.type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                                event.type != SDL_EVENT_MOUSE_WHEEL))
+        if (!continuousLook ||
+            (event.type != SDL_EVENT_MOUSE_MOTION && event.type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
+             event.type != SDL_EVENT_MOUSE_WHEEL))
         {
             m_gui.ProcessEvent(event);
         }
@@ -254,7 +263,9 @@ protected:
                 }
                 if (event.key.scancode == SDL_SCANCODE_TAB)
                 {
-                    SetCameraMode(m_cameraMode == CameraMode::Orbit ? CameraMode::FreeFly : CameraMode::Orbit);
+                    SetCameraMode(
+                        m_cameraMode == CameraMode::Orbit ? CameraMode::FreeFly
+                                                          : CameraMode::Orbit);
                     return true;
                 }
                 if (event.key.scancode == SDL_SCANCODE_F)
@@ -282,7 +293,8 @@ protected:
         case SDL_EVENT_MOUSE_WHEEL:
             if (!io.WantCaptureMouse || m_dragAction != DragAction::None)
             {
-                const float direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+                const float direction =
+                    event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
                 const float steps = direction * event.wheel.y;
                 if (m_cameraMode == CameraMode::Orbit)
                 {
@@ -318,10 +330,12 @@ protected:
                 m_gui.OnSwapchainRecreated();
                 m_gui.OnRenderTargetChanged(m_window->GetSwapchain()->GetImageFormat());
             }
-            else if (result != vk::Result::eNotReady && result != vk::Result::eErrorSurfaceLostKHR &&
-                     result != vk::Result::eErrorOutOfDateKHR)
+            else if (
+                result != vk::Result::eNotReady && result != vk::Result::eErrorSurfaceLostKHR &&
+                result != vk::Result::eErrorOutOfDateKHR)
             {
-                throw std::runtime_error("ModelViewer swapchain recreation failed: " + vk::to_string(result));
+                throw std::runtime_error(
+                    "ModelViewer swapchain recreation failed: " + vk::to_string(result));
             }
             else
             {
@@ -342,7 +356,9 @@ protected:
         m_gui.NewFrame();
         MoveCamera();
         const auto panelTopRight = DrawPanel();
-        DrawResourceInfo(m_resourceInfo, m_modelDirectory, std::exchange(m_focusResourceInfo, false), panelTopRight);
+        DrawResourceInfo(
+            m_resourceInfo, m_modelDirectory, std::exchange(m_focusResourceInfo, false),
+            panelTopRight);
         DrawLoadError();
         RenderFrame();
         if (m_framesRemaining != 0 && !IsLoading() && --m_framesRemaining == 0)
@@ -401,18 +417,21 @@ private:
         {
             return;
         }
-        static constexpr SDL_DialogFileFilter filters[]{{"glTF models", "gltf;glb"}, {"All files", "*"}};
+        static constexpr SDL_DialogFileFilter filters[]{
+            {"glTF models", "gltf;glb"}, {"All files", "*"}};
         StopDrag();
         // The callback owns its promise even if the app is closed before the dialog completes.
         auto result = std::make_unique<std::promise<rad::FilePath>>();
         m_dialogResult = result->get_future();
-        SDL_ShowOpenFileDialog(OpenDialogFinished, result.release(), m_window->GetHandle(),
-                               filters, SDL_arraysize(filters), nullptr, false);
+        SDL_ShowOpenFileDialog(
+            OpenDialogFinished, result.release(), m_window->GetHandle(), filters,
+            SDL_arraysize(filters), nullptr, false);
     }
 
     void PollOpenDialog()
     {
-        if (!m_dialogResult.valid() || m_dialogResult.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        if (!m_dialogResult.valid() ||
+            m_dialogResult.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
         {
             return;
         }
@@ -436,10 +455,7 @@ private:
         m_loadFailed = false;
     }
 
-    [[nodiscard]] bool IsLoading() const
-    {
-        return m_import.has_value() || !m_pendingModel.empty();
-    }
+    [[nodiscard]] bool IsLoading() const { return m_import.has_value() || !m_pendingModel.empty(); }
 
     [[nodiscard]] bool CanReload() const
     {
@@ -486,7 +502,8 @@ private:
                 }
                 catch (const std::exception& error)
                 {
-                    ShowLoadError("Could not import '" + rad::ToUtf8(finished.path) + "'", error.what());
+                    ShowLoadError(
+                        "Could not import '" + rad::ToUtf8(finished.path) + "'", error.what());
                 }
             }
         }
@@ -543,13 +560,14 @@ private:
     {
         const auto extent = m_window->GetSwapchain()->GetImageExtent();
         m_cameraViewport = FitCameraViewport(extent, AspectPresets[m_aspectPreset].ratio);
-        m_cameraViewportHeightScale = static_cast<float>(m_cameraViewport.extent.height) /
-            static_cast<float>(extent.height);
+        m_cameraViewportHeightScale =
+            static_cast<float>(m_cameraViewport.extent.height) / static_cast<float>(extent.height);
     }
 
     [[nodiscard]] float GetCameraAspect() const
     {
-        return static_cast<float>(m_cameraViewport.extent.width) / static_cast<float>(m_cameraViewport.extent.height);
+        return static_cast<float>(m_cameraViewport.extent.width) /
+               static_cast<float>(m_cameraViewport.extent.height);
     }
 
     void SetCameraMode(CameraMode mode)
@@ -568,9 +586,15 @@ private:
         {
             switch (event.button)
             {
-            case SDL_BUTTON_LEFT: m_dragAction = DragAction::Orbit; break;
-            case SDL_BUTTON_RIGHT: m_dragAction = DragAction::Pan; break;
-            case SDL_BUTTON_MIDDLE: m_dragAction = DragAction::Zoom; break;
+            case SDL_BUTTON_LEFT:
+                m_dragAction = DragAction::Orbit;
+                break;
+            case SDL_BUTTON_RIGHT:
+                m_dragAction = DragAction::Pan;
+                break;
+            case SDL_BUTTON_MIDDLE:
+                m_dragAction = DragAction::Zoom;
+                break;
             }
         }
         else if (event.button == SDL_BUTTON_LEFT && event.which == SDL_TOUCH_MOUSEID)
@@ -603,7 +627,8 @@ private:
     {
         switch (m_dragAction)
         {
-        case DragAction::None: break;
+        case DragAction::None:
+            break;
         case DragAction::Orbit:
             m_camera.Orbit(dx, dy);
             break;
@@ -634,19 +659,19 @@ private:
     void MoveCamera()
     {
         const auto& io = m_gui.GetIO();
-        if (m_cameraMode != CameraMode::FreeFly || (io.WantCaptureKeyboard && m_dragAction != DragAction::ContinuousLook) ||
+        if (m_cameraMode != CameraMode::FreeFly ||
+            (io.WantCaptureKeyboard && m_dragAction != DragAction::ContinuousLook) ||
             SDL_GetKeyboardFocus() != m_window->GetHandle())
         {
             return;
         }
         const bool* keys = SDL_GetKeyboardState(nullptr);
         const auto axis = [keys](SDL_Scancode positive, SDL_Scancode negative)
-        {
-            return static_cast<float>(keys[positive]) - static_cast<float>(keys[negative]);
-        };
+        { return static_cast<float>(keys[positive]) - static_cast<float>(keys[negative]); };
         const bool fast = keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT];
-        m_camera.MoveFly(axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q),
-                         axis(SDL_SCANCODE_W, SDL_SCANCODE_S), fast, io.DeltaTime);
+        m_camera.MoveFly(
+            axis(SDL_SCANCODE_D, SDL_SCANCODE_A), axis(SDL_SCANCODE_E, SDL_SCANCODE_Q),
+            axis(SDL_SCANCODE_W, SDL_SCANCODE_S), fast, io.DeltaTime);
     }
 
     void DrawSceneSettings()
@@ -667,9 +692,11 @@ private:
         if (m_scene)
         {
             const auto& style = ImGui::GetStyle();
-            const float actionsWidth = ImGui::CalcTextSize("Expand All").x + ImGui::CalcTextSize("Collapse All").x +
-                4.0f * style.FramePadding.x + 2.0f * style.ItemSpacing.x;
-            if (ImGui::GetItemRectMax().x + actionsWidth <= ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x)
+            const float actionsWidth = ImGui::CalcTextSize("Expand All").x +
+                                       ImGui::CalcTextSize("Collapse All").x +
+                                       4.0f * style.FramePadding.x + 2.0f * style.ItemSpacing.x;
+            if (ImGui::GetItemRectMax().x + actionsWidth <=
+                ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x)
             {
                 ImGui::SameLine();
             }
@@ -693,7 +720,8 @@ private:
             ImGui::Separator();
             if (ImGui::BeginChild("SceneTree"))
             {
-                auto resource = DrawSceneTree(*m_scene, m_resourceInfo.m_rowId,
+                auto resource = DrawSceneTree(
+                    *m_scene, m_resourceInfo.m_rowId,
                     std::exchange(m_sceneTreeAction, SceneTreeAction::None));
                 if (!std::holds_alternative<std::monostate>(resource.m_item))
                 {
@@ -738,17 +766,25 @@ private:
         const char* reason = m_loadError->reason.c_str();
         const auto headingSize = ImGui::CalcTextSize(heading, nullptr, false, wrapWidth);
         const auto reasonSize = ImGui::CalcTextSize(reason, nullptr, false, wrapWidth);
-        const float width = std::min(maxWidth, std::max(headingSize.x, reasonSize.x) + 2.0f * padding.x);
-        const float height = std::min(maxHeight, headingSize.y + style.ItemSpacing.y + reasonSize.y + 2.0f * padding.y);
-        const ImVec2 topLeft{std::floor(viewport->GetWorkCenter().x - width / 2.0f), viewport->WorkPos.y + margin};
+        const float width =
+            std::min(maxWidth, std::max(headingSize.x, reasonSize.x) + 2.0f * padding.x);
+        const float height = std::min(
+            maxHeight, headingSize.y + style.ItemSpacing.y + reasonSize.y + 2.0f * padding.y);
+        const ImVec2 topLeft{
+            std::floor(viewport->GetWorkCenter().x - width / 2.0f), viewport->WorkPos.y + margin};
         const ImVec2 bottomRight{topLeft.x + width, topLeft.y + height};
         const ImVec2 textPos{topLeft.x + padding.x, topLeft.y + padding.y};
         auto* draw = ImGui::GetForegroundDrawList();
-        draw->AddRectFilled(topLeft, bottomRight, ImGui::GetColorU32(ImGuiCol_PopupBg), style.PopupRounding);
+        draw->AddRectFilled(
+            topLeft, bottomRight, ImGui::GetColorU32(ImGuiCol_PopupBg), style.PopupRounding);
         draw->PushClipRect(textPos, {bottomRight.x - padding.x, bottomRight.y - padding.y}, true);
-        draw->AddText(ImGui::GetFont(), fontSize, textPos, ImGui::GetColorU32(ImGuiCol_Text), heading, nullptr, wrapWidth);
-        draw->AddText(ImGui::GetFont(), fontSize, {textPos.x, textPos.y + headingSize.y + style.ItemSpacing.y},
-                      ImGui::GetColorU32(ImGuiCol_TextDisabled), reason, nullptr, wrapWidth);
+        draw->AddText(
+            ImGui::GetFont(), fontSize, textPos, ImGui::GetColorU32(ImGuiCol_Text), heading,
+            nullptr, wrapWidth);
+        draw->AddText(
+            ImGui::GetFont(), fontSize,
+            {textPos.x, textPos.y + headingSize.y + style.ItemSpacing.y},
+            ImGui::GetColorU32(ImGuiCol_TextDisabled), reason, nullptr, wrapWidth);
         draw->PopClipRect();
     }
 
@@ -758,7 +794,8 @@ private:
         ImGui::SeparatorText("Aspect Ratio");
 
         constexpr auto count = std::size(AspectPresets);
-        const float buttonWidth = (ImGui::GetContentRegionAvail().x - (count - 1) * style.ItemSpacing.x) / count;
+        const float buttonWidth =
+            (ImGui::GetContentRegionAvail().x - (count - 1) * style.ItemSpacing.x) / count;
         for (std::size_t i = 0; i < count; ++i)
         {
             if (i != 0)
@@ -766,7 +803,8 @@ private:
                 ImGui::SameLine();
             }
             const bool selected = i == m_aspectPreset;
-            ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[selected ? ImGuiCol_ButtonActive : ImGuiCol_Button]);
+            ImGui::PushStyleColor(
+                ImGuiCol_Button, style.Colors[selected ? ImGuiCol_ButtonActive : ImGuiCol_Button]);
             if (ImGui::Button(AspectPresets[i].label, {buttonWidth, 0.0f}) && !selected)
             {
                 m_aspectPreset = i;
@@ -780,8 +818,8 @@ private:
     {
         const auto dragScale = [](const char* label, float& value)
         {
-            return ImGui::DragFloat(label, &value, value * 0.01f, 0.0f, 0.0f, "%.4g",
-                                    ImGuiSliderFlags_NoRoundToFormat);
+            return ImGui::DragFloat(
+                label, &value, value * 0.01f, 0.0f, 0.0f, "%.4g", ImGuiSliderFlags_NoRoundToFormat);
         };
         int mode = m_cameraMode == CameraMode::Orbit ? 0 : 1;
         if (ImGui::Combo("Mode", &mode, "Orbit\0FreeFly\0"))
@@ -792,12 +830,14 @@ private:
         int projection = m_camera.GetProjection() == CameraType::Perspective ? 0 : 1;
         if (ImGui::Combo("Projection", &projection, "Perspective\0Orthographic\0"))
         {
-            m_camera.SetProjection(projection == 0 ? CameraType::Perspective : CameraType::Orthographic);
+            m_camera.SetProjection(
+                projection == 0 ? CameraType::Perspective : CameraType::Orthographic);
         }
         if (m_camera.GetProjection() == CameraType::Perspective)
         {
             float fov = m_camera.GetFovDegrees();
-            if (ImGui::SliderFloat("Vertical FOV", &fov, 15.0f, 90.0f, "%.0f deg", ImGuiSliderFlags_ClampOnInput))
+            if (ImGui::SliderFloat(
+                    "Vertical FOV", &fov, 15.0f, 90.0f, "%.0f deg", ImGuiSliderFlags_ClampOnInput))
             {
                 m_camera.SetFovDegrees(fov);
             }
@@ -818,13 +858,16 @@ private:
                 m_camera.SetFlySpeed(speed);
             }
             float sensitivity = m_camera.GetLookSensitivity();
-            if (ImGui::SliderFloat("Look sensitivity", &sensitivity, 0.25f, 4.0f, "%.2fx",
-                                   ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_ClampOnInput))
+            if (ImGui::SliderFloat(
+                    "Look sensitivity", &sensitivity, 0.25f, 4.0f, "%.2fx",
+                    ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_ClampOnInput))
             {
                 m_camera.SetLookSensitivity(sensitivity);
             }
-            ImGui::TextDisabled("%s", m_dragAction == DragAction::ContinuousLook
-                ? "Double-click or Esc to release." : "Double-click the viewport to look around.");
+            ImGui::TextDisabled(
+                "%s", m_dragAction == DragAction::ContinuousLook
+                          ? "Double-click or Esc to release."
+                          : "Double-click the viewport to look around.");
         }
 
         DrawAspectRatioSettings();
@@ -839,7 +882,8 @@ private:
             {"+X", Axis::PositiveX}, {"+Y", Axis::PositiveY}, {"+Z", Axis::PositiveZ},
             {"-X", Axis::NegativeX}, {"-Y", Axis::NegativeY}, {"-Z", Axis::NegativeZ},
         };
-        const float buttonWidth = (ImGui::GetContentRegionAvail().x - 2.0f * ImGui::GetStyle().ItemSpacing.x) / 3.0f;
+        const float buttonWidth =
+            (ImGui::GetContentRegionAvail().x - 2.0f * ImGui::GetStyle().ItemSpacing.x) / 3.0f;
         for (std::size_t i = 0; i < std::size(axisViews); ++i)
         {
             if (i % 3 != 0)
@@ -863,43 +907,60 @@ private:
         ImGui::SetItemTooltip("Restore rendering defaults without changing the model or camera.");
 
         const auto& style = ImGui::GetStyle();
-        const float labelWidth = std::max(ImGui::CalcTextSize("Background brightness").x,
-                                          ImGui::CalcTextSize("Texture anisotropy").x);
-        const float controlWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - labelWidth - style.ItemInnerSpacing.x);
+        const float labelWidth = std::max(
+            ImGui::CalcTextSize("Background brightness").x,
+            ImGui::CalcTextSize("Texture anisotropy").x);
+        const float controlWidth = std::max(
+            1.0f, ImGui::GetContentRegionAvail().x - labelWidth - style.ItemInnerSpacing.x);
         ImGui::PushItemWidth(controlWidth);
         constexpr auto sliderFlags = ImGuiSliderFlags_ClampOnInput;
 
         ImGui::SeparatorText("Display");
-        ImGui::SliderFloat("Exposure", &m_displaySettings.exposureEV, -4.0f, 4.0f, "%+.1f EV", sliderFlags);
-        ImGui::SetItemTooltip("Adjusts model brightness in stops. +1 EV doubles it; bright highlights may clip.");
+        ImGui::SliderFloat(
+            "Exposure", &m_displaySettings.exposureEV, -4.0f, 4.0f, "%+.1f EV", sliderFlags);
+        ImGui::SetItemTooltip(
+            "Adjusts model brightness in stops. +1 EV doubles it; bright highlights may clip.");
         float backgroundPercent = m_displaySettings.background * 100.0f;
-        if (ImGui::SliderFloat("Background brightness", &backgroundPercent, 0.0f, 100.0f, "%.0f%%", sliderFlags))
+        if (ImGui::SliderFloat(
+                "Background brightness", &backgroundPercent, 0.0f, 100.0f, "%.0f%%", sliderFlags))
         {
             m_displaySettings.background = backgroundPercent / 100.0f;
         }
-        ImGui::SetItemTooltip("Adjusts the viewport's gray background without affecting the model's lighting.");
+        ImGui::SetItemTooltip(
+            "Adjusts the viewport's gray background without affecting the model's lighting.");
 
         ImGui::SeparatorText("Studio Lighting");
-        ImGui::SliderFloat("Key light", &m_displaySettings.keyLight, 0.0f, 3.0f, "%.2fx", sliderFlags);
-        ImGui::SetItemTooltip("Intensity of the viewer's fixed directional light, not the model's imported lights.");
-        ImGui::SliderFloat("Ambient fill", &m_displaySettings.ambientLight, 0.0f, 3.0f, "%.2fx", sliderFlags);
-        ImGui::SetItemTooltip("Adds simple fill light to shadowed surfaces, not environment reflections.");
+        ImGui::SliderFloat(
+            "Key light", &m_displaySettings.keyLight, 0.0f, 3.0f, "%.2fx", sliderFlags);
+        ImGui::SetItemTooltip(
+            "Intensity of the viewer's fixed directional light, not the model's imported lights.");
+        ImGui::SliderFloat(
+            "Ambient fill", &m_displaySettings.ambientLight, 0.0f, 3.0f, "%.2fx", sliderFlags);
+        ImGui::SetItemTooltip(
+            "Adds simple fill light to shadowed surfaces, not environment reflections.");
 
         ImGui::SeparatorText("Textures");
         if (m_window->GetDevice()->GetEnabledFeatures().samplerAnisotropy)
         {
             using Level = PbrForwardRenderer::AnisotropyLevel;
             int selected = static_cast<int>(m_renderer->GetAnisotropyLevel());
-            if (ImGui::Combo("Texture anisotropy", &selected, "Off\0" "2x\0" "4x\0" "8x\0"))
+            if (ImGui::Combo(
+                    "Texture anisotropy", &selected,
+                    "Off\0"
+                    "2x\0"
+                    "4x\0"
+                    "8x\0"))
             {
                 m_renderer->SetAnisotropyLevel(static_cast<Level>(selected));
             }
-            ImGui::SetItemTooltip("Sharpens oblique textures that use trilinear mipmap filtering. Limited by the GPU.");
+            ImGui::SetItemTooltip(
+                "Sharpens oblique textures that use trilinear mipmap filtering. Limited by the GPU.");
         }
         else
         {
             ImGui::TextDisabled("Anisotropy unavailable");
-            ImGui::SetItemTooltip("The current GPU does not support anisotropic texture filtering.");
+            ImGui::SetItemTooltip(
+                "The current GPU does not support anisotropic texture filtering.");
         }
         ImGui::PopItemWidth();
     }
@@ -914,33 +975,40 @@ private:
         const auto& style = ImGui::GetStyle();
         const auto padding = style.WindowPadding;
         const float tabsWidth = ImGui::CalcTextSize("Scene").x + ImGui::CalcTextSize("Camera").x +
-            ImGui::CalcTextSize("Rendering").x + 6.0f * style.FramePadding.x + 2.0f * style.ItemInnerSpacing.x;
+                                ImGui::CalcTextSize("Rendering").x + 6.0f * style.FramePadding.x +
+                                2.0f * style.ItemInnerSpacing.x;
         float maxPresetLabelWidth = 0.0f;
         for (const auto& preset : AspectPresets)
         {
-            maxPresetLabelWidth = std::max(maxPresetLabelWidth, ImGui::CalcTextSize(preset.label).x);
+            maxPresetLabelWidth =
+                std::max(maxPresetLabelWidth, ImGui::CalcTextSize(preset.label).x);
         }
         constexpr auto count = std::size(AspectPresets);
         const float aspectRowWidth = (maxPresetLabelWidth + 2.0f * style.FramePadding.x) * count +
-            (count - 1) * style.ItemSpacing.x + style.ScrollbarSize;
+                                     (count - 1) * style.ItemSpacing.x + style.ScrollbarSize;
         const float minContentWidth = std::ceil(std::max(tabsWidth, aspectRowWidth));
         const float horizontalInsets = 2.0f * (margin + padding.x);
-        const int minWidth = std::max(minHeight, static_cast<int>(std::ceil(minContentWidth + horizontalInsets)));
+        const int minWidth =
+            std::max(minHeight, static_cast<int>(std::ceil(minContentWidth + horizontalInsets)));
         if (minWidth != m_minimumWidth)
         {
             m_minimumWidth = minWidth;
             if (!m_window->SetMinimumSize(minWidth, minHeight))
             {
-                SD_LOG(warn, "Could not set the ModelViewer minimum window size: {}", SDL_GetError());
+                SD_LOG(
+                    warn, "Could not set the ModelViewer minimum window size: {}", SDL_GetError());
             }
         }
 
-        const float width = std::clamp(viewport->WorkSize.x - horizontalInsets, 1.0f, std::max(640.0f, minContentWidth));
+        const float width = std::clamp(
+            viewport->WorkSize.x - horizontalInsets, 1.0f, std::max(640.0f, minContentWidth));
         const float height = std::max(1.0f, 0.75f * viewport->WorkSize.y - 2.0f * margin);
-        ImGui::SetNextWindowPos({viewport->WorkPos.x + margin, viewport->WorkPos.y + margin}, ImGuiCond_Once);
+        ImGui::SetNextWindowPos(
+            {viewport->WorkPos.x + margin, viewport->WorkPos.y + margin}, ImGuiCond_Once);
         ImGui::SetNextWindowSize({width + 2.0f * padding.x, height}, ImGuiCond_Once);
         ImGui::SetNextWindowSizeConstraints(
-            {minContentWidth + 2.0f * padding.x, 3.0f * ImGui::GetFrameHeightWithSpacing() + 2.0f * padding.y},
+            {minContentWidth + 2.0f * padding.x,
+             3.0f * ImGui::GetFrameHeightWithSpacing() + 2.0f * padding.y},
             {FLT_MAX, FLT_MAX});
         if (std::exchange(m_togglePanel, false))
         {
@@ -996,24 +1064,32 @@ private:
         const auto& range = view->GetSubresourceRange();
         command->Reset();
         command->Begin();
-        command->ImageMemoryBarrier(image, range, Layout::eUndefined, Layout::eColorAttachmentOptimal,
-            Stage::eColorAttachmentOutput, {}, Stage::eColorAttachmentOutput, Access::eColorAttachmentWrite);
-        m_renderer->DrawScene(command, slot,
-            {m_camera.ComputeView(), m_camera.ComputeProjection(GetCameraAspect()), m_camera.GetProjection()},
+        command->ImageMemoryBarrier(
+            image, range, Layout::eUndefined, Layout::eColorAttachmentOptimal,
+            Stage::eColorAttachmentOutput, {}, Stage::eColorAttachmentOutput,
+            Access::eColorAttachmentWrite);
+        m_renderer->DrawScene(
+            command, slot,
+            {m_camera.ComputeView(), m_camera.ComputeProjection(GetCameraAspect()),
+             m_camera.GetProjection()},
             m_cameraViewport, m_displaySettings);
-        const VulkanRenderingAttachmentInfo output{view, Layout::eColorAttachmentOptimal,
-            vk::AttachmentLoadOp::eDontCare};
+        const VulkanRenderingAttachmentInfo output{
+            view, Layout::eColorAttachmentOptimal, vk::AttachmentLoadOp::eDontCare};
         const vk::Rect2D area{{0, 0}, m_window->GetSwapchain()->GetImageExtent()};
         command->BeginRendering({output}, nullptr, nullptr, &area);
         m_renderer->DrawDisplay(command, slot);
         m_gui.Render(command);
         command->EndRendering();
-        command->ImageMemoryBarrier(image, range, Layout::eColorAttachmentOptimal, Layout::ePresentSrcKHR,
+        command->ImageMemoryBarrier(
+            image, range, Layout::eColorAttachmentOptimal, Layout::ePresentSrcKHR,
             Stage::eColorAttachmentOutput, Access::eColorAttachmentWrite, Stage::eNone, {});
         command->End();
-        m_window->GetDevice()->GetQueue(VulkanQueueFamily::Graphics)->Submit(command,
-            m_window->GetSwapchainImageAcquiredSemaphore(), vk::PipelineStageFlagBits::eColorAttachmentOutput,
-            m_window->GetRenderCompleteSemaphore(), m_window->GetFrameFence());
+        m_window->GetDevice()
+            ->GetQueue(VulkanQueueFamily::Graphics)
+            ->Submit(
+                command, m_window->GetSwapchainImageAcquiredSemaphore(),
+                vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                m_window->GetRenderCompleteSemaphore(), m_window->GetFrameFence());
         if (!m_window->Present())
         {
             throw std::runtime_error("ModelViewer could not present a frame");

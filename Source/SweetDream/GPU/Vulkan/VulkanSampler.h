@@ -10,8 +10,7 @@ class VulkanDevice;
 class VulkanSampler : public rad::RefCounted<VulkanSampler>
 {
 public:
-    VulkanSampler(rad::Ref<VulkanDevice> device,
-                  const vk::SamplerCreateInfo& createInfo);
+    VulkanSampler(rad::Ref<VulkanDevice> device, const vk::SamplerCreateInfo& createInfo);
     ~VulkanSampler();
 
     VulkanSampler(const VulkanSampler&) = delete;

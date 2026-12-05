@@ -7,8 +7,7 @@
 namespace sd
 {
 
-VulkanEvent::VulkanEvent(rad::Ref<VulkanDevice> device,
-                         const vk::EventCreateInfo& createInfo) :
+VulkanEvent::VulkanEvent(rad::Ref<VulkanDevice> device, const vk::EventCreateInfo& createInfo) :
     m_device(std::move(device))
 {
     if (!m_device)
@@ -35,8 +34,7 @@ const vk::detail::DispatchLoaderDynamic& VulkanEvent::GetDispatcher() const noex
 
 vk::Result VulkanEvent::GetStatus() const
 {
-    return SD_CHECK_VKRESULT(
-        m_device->GetHandle().getEventStatus(m_handle, GetDispatcher()));
+    return SD_CHECK_VKRESULT(m_device->GetHandle().getEventStatus(m_handle, GetDispatcher()));
 }
 
 void VulkanEvent::Set()

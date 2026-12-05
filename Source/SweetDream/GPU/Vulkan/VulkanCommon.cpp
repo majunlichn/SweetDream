@@ -16,14 +16,16 @@ std::string VulkanVersion::ToString() const
 
 bool Contains(const std::vector<vk::LayerProperties>& properties, std::string_view name)
 {
-    return std::ranges::any_of(properties, [name](const vk::LayerProperties& property)
-                               { return name == property.layerName.data(); });
+    return std::ranges::any_of(
+        properties,
+        [name](const vk::LayerProperties& property) { return name == property.layerName.data(); });
 }
 
 bool Contains(const std::vector<vk::ExtensionProperties>& properties, std::string_view name)
 {
-    return std::ranges::any_of(properties, [name](const vk::ExtensionProperties& property)
-                               { return name == property.extensionName.data(); });
+    return std::ranges::any_of(
+        properties, [name](const vk::ExtensionProperties& property)
+        { return name == property.extensionName.data(); });
 }
 
 } // namespace sd

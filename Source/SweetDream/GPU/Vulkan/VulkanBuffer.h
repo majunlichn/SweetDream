@@ -11,8 +11,9 @@ class VulkanBufferView;
 class VulkanBuffer : public rad::RefCounted<VulkanBuffer>
 {
 public:
-    VulkanBuffer(rad::Ref<VulkanDevice> device, const vk::BufferCreateInfo& bufferInfo,
-                 const VmaAllocationCreateInfo& allocCreateInfo);
+    VulkanBuffer(
+        rad::Ref<VulkanDevice> device, const vk::BufferCreateInfo& bufferInfo,
+        const VmaAllocationCreateInfo& allocCreateInfo);
     ~VulkanBuffer();
 
     VulkanBuffer(const VulkanBuffer&) = delete;
@@ -29,10 +30,7 @@ public:
 
     [[nodiscard]] vk::DeviceSize GetSize() const noexcept { return m_size; }
     [[nodiscard]] vk::BufferUsageFlags GetUsage() const noexcept { return m_usage; }
-    [[nodiscard]] void* GetMappedData() const noexcept
-    {
-        return m_allocInfo.pMappedData;
-    }
+    [[nodiscard]] void* GetMappedData() const noexcept { return m_allocInfo.pMappedData; }
 
     [[nodiscard]] bool IsHostVisible() const noexcept
     {
@@ -49,8 +47,8 @@ public:
     void WriteHost(const void* data, vk::DeviceSize size, vk::DeviceSize offset = 0);
 
     rad::Ref<VulkanBufferView> CreateView(
-        vk::Format format, vk::DeviceSize offset = 0,
-        vk::DeviceSize range = vk::WholeSize, vk::BufferViewCreateFlags flags = {});
+        vk::Format format, vk::DeviceSize offset = 0, vk::DeviceSize range = vk::WholeSize,
+        vk::BufferViewCreateFlags flags = {});
 
 private:
     rad::Ref<VulkanDevice> m_device;
@@ -65,17 +63,13 @@ private:
 class VulkanBufferView : public rad::RefCounted<VulkanBufferView>
 {
 public:
-    VulkanBufferView(rad::Ref<VulkanBuffer> buffer,
-                     const vk::BufferViewCreateInfo& createInfo);
+    VulkanBufferView(rad::Ref<VulkanBuffer> buffer, const vk::BufferViewCreateInfo& createInfo);
     ~VulkanBufferView();
 
     VulkanBufferView(const VulkanBufferView&) = delete;
     VulkanBufferView& operator=(const VulkanBufferView&) = delete;
 
-    [[nodiscard]] VulkanDevice* GetDevice() const noexcept
-    {
-        return m_buffer->GetDevice();
-    }
+    [[nodiscard]] VulkanDevice* GetDevice() const noexcept { return m_buffer->GetDevice(); }
     [[nodiscard]] const vk::detail::DispatchLoaderDynamic& GetDispatcher() const noexcept;
     [[nodiscard]] VulkanBuffer* GetBuffer() const noexcept { return m_buffer.get(); }
     [[nodiscard]] vk::BufferView GetHandle() const noexcept { return m_handle; }

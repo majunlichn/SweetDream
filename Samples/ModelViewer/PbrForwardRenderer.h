@@ -32,7 +32,7 @@ public:
     struct View
     {
         rad::Matrix4f worldToView; // Rigid transform, right-handed with -Z forward.
-        rad::Matrix4f projection; // Zero-to-one clip depth, before the Vulkan Y flip.
+        rad::Matrix4f projection;  // Zero-to-one clip depth, before the Vulkan Y flip.
         sd::CameraType type;
     };
 
@@ -55,8 +55,9 @@ public:
     // The caller waits for previous frames before replacing render targets.
     void Resize(vk::Format colorFormat, vk::Extent2D extent);
     // The slot must be idle. Records the offscreen scene pass and makes it ready to sample.
-    void DrawScene(sd::VulkanCommandBuffer* command, uint32_t slot, const View& view,
-                   const vk::Rect2D& viewport, const DisplaySettings& settings);
+    void DrawScene(
+        sd::VulkanCommandBuffer* command, uint32_t slot, const View& view,
+        const vk::Rect2D& viewport, const DisplaySettings& settings);
     // After DrawScene, record into the active swapchain rendering scope.
     void DrawDisplay(sd::VulkanCommandBuffer* command, uint32_t slot);
 

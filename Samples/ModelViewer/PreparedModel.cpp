@@ -35,14 +35,17 @@ rad::ImageUnorm8 DecodeImage(const ImageAsset& image)
     }
     if (!decoded)
     {
-        const auto label = image.m_sourceType == ImageSourceType::ExternalFile ? rad::ToUtf8(image.m_path) :
-            image.m_name.empty() ? "embedded image" : image.m_name;
+        const auto label = image.m_sourceType == ImageSourceType::ExternalFile
+                               ? rad::ToUtf8(image.m_path)
+                           : image.m_name.empty() ? "embedded image"
+                                                  : image.m_name;
         throw std::runtime_error("Cannot decode texture: " + label);
     }
     return std::move(*decoded);
 }
 
-PreparedModel::MaterialBindings PrepareBindings(PreparedModel& model, const Material* material, unsigned uvMask)
+PreparedModel::MaterialBindings PrepareBindings(
+    PreparedModel& model, const Material* material, unsigned uvMask)
 {
     PreparedModel::MaterialBindings bindings{};
     if (!material)
@@ -60,8 +63,9 @@ PreparedModel::MaterialBindings PrepareBindings(PreparedModel& model, const Mate
         const auto& binding = *texture;
         if (binding.m_texCoord >= 2 || (uvMask & (1u << binding.m_texCoord)) == 0)
         {
-            SD_LOG(warn, "ModelViewer: material '{}' texture slot {} requires unavailable UV{}",
-                   material->m_name, slot.label, binding.m_texCoord);
+            SD_LOG(
+                warn, "ModelViewer: material '{}' texture slot {} requires unavailable UV{}",
+                material->m_name, slot.label, binding.m_texCoord);
             continue;
         }
         bindings[i] = &binding;
@@ -136,7 +140,8 @@ PreparedModel PrepareModel(const rad::FilePath& path)
     using MaterialKey = std::pair<const Material*, unsigned>;
     const auto materialLess = [](const MaterialKey& lhs, const MaterialKey& rhs)
     {
-        return lhs.first == rhs.first ? lhs.second < rhs.second : std::less<const Material*>{}(lhs.first, rhs.first);
+        return lhs.first == rhs.first ? lhs.second < rhs.second
+                                      : std::less<const Material*>{}(lhs.first, rhs.first);
     };
     std::map<MaterialKey, std::size_t, decltype(materialLess)> materialIndices(materialLess);
 
@@ -156,22 +161,27 @@ PreparedModel PrepareModel(const rad::FilePath& path)
         for (const auto& primitive : mesh.m_primitives)
         {
             const auto* material = primitive.m_material.get();
-            const auto [entry, inserted] = materialIndices.try_emplace({material, uvMask}, model.materials.size());
+            const auto [entry, inserted] =
+                materialIndices.try_emplace({material, uvMask}, model.materials.size());
             if (inserted)
             {
                 model.materials.push_back({material, PrepareBindings(model, material, uvMask)});
             }
-            if (primitive.m_indices.size() > std::numeric_limits<uint32_t>::max() - prepared.indices.size())
+            if (primitive.m_indices.size() >
+                std::numeric_limits<uint32_t>::max() - prepared.indices.size())
             {
                 throw std::runtime_error("Mesh has too many indices");
             }
-            auto& item = prepared.primitives.emplace_back(static_cast<uint32_t>(prepared.indices.size()),
-                static_cast<uint32_t>(primitive.m_indices.size()), primitive.m_topology, entry->second);
+            auto& item = prepared.primitives.emplace_back(
+                static_cast<uint32_t>(prepared.indices.size()),
+                static_cast<uint32_t>(primitive.m_indices.size()), primitive.m_topology,
+                entry->second);
             if (material && material->m_alphaMode == AlphaMode::Blend)
             {
                 item.blendCenter = PrimitiveCenter(mesh, primitive);
             }
-            prepared.indices.insert(prepared.indices.end(), primitive.m_indices.begin(), primitive.m_indices.end());
+            prepared.indices.insert(
+                prepared.indices.end(), primitive.m_indices.begin(), primitive.m_indices.end());
         }
     };
 

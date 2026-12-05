@@ -18,8 +18,7 @@ VulkanShaderModule::VulkanShaderModule(
         throw std::invalid_argument("VulkanShaderModule requires a valid VulkanDevice");
     }
 
-    m_handle =
-        m_device->GetHandle().createShaderModule(createInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createShaderModule(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanShaderModule::~VulkanShaderModule()
@@ -45,8 +44,7 @@ VulkanPipelineLayout::VulkanPipelineLayout(
         throw std::invalid_argument("VulkanPipelineLayout requires a valid VulkanDevice");
     }
 
-    m_handle =
-        m_device->GetHandle().createPipelineLayout(createInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createPipelineLayout(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanPipelineLayout::~VulkanPipelineLayout()
@@ -87,8 +85,8 @@ const vk::detail::DispatchLoaderDynamic& VulkanPipeline::GetDispatcher() const n
 }
 
 VulkanShaderStageInfo::VulkanShaderStageInfo(
-    vk::ShaderStageFlagBits stage, rad::Ref<VulkanShaderModule> module,
-    std::string_view entryPoint, vk::PipelineShaderStageCreateFlags flags) :
+    vk::ShaderStageFlagBits stage, rad::Ref<VulkanShaderModule> module, std::string_view entryPoint,
+    vk::PipelineShaderStageCreateFlags flags) :
     m_flags(flags),
     m_stage(stage),
     m_module(std::move(module)),
@@ -105,14 +103,12 @@ VulkanShaderStageInfo::VulkanShaderStageInfo(const VulkanShaderStageInfo& other)
     m_specData(other.m_specData)
 {
     m_specInfo.mapEntryCount = static_cast<uint32_t>(m_specMapEntries.size());
-    m_specInfo.pMapEntries =
-        m_specMapEntries.empty() ? nullptr : m_specMapEntries.data();
+    m_specInfo.pMapEntries = m_specMapEntries.empty() ? nullptr : m_specMapEntries.data();
     m_specInfo.dataSize = m_specData.size();
     m_specInfo.pData = m_specData.empty() ? nullptr : m_specData.data();
 }
 
-VulkanShaderStageInfo& VulkanShaderStageInfo::operator=(
-    const VulkanShaderStageInfo& other)
+VulkanShaderStageInfo& VulkanShaderStageInfo::operator=(const VulkanShaderStageInfo& other)
 {
     if (this != &other)
     {
@@ -124,8 +120,7 @@ VulkanShaderStageInfo& VulkanShaderStageInfo::operator=(
         m_specData = other.m_specData;
 
         m_specInfo.mapEntryCount = static_cast<uint32_t>(m_specMapEntries.size());
-        m_specInfo.pMapEntries =
-            m_specMapEntries.empty() ? nullptr : m_specMapEntries.data();
+        m_specInfo.pMapEntries = m_specMapEntries.empty() ? nullptr : m_specMapEntries.data();
         m_specInfo.dataSize = m_specData.size();
         m_specInfo.pData = m_specData.empty() ? nullptr : m_specData.data();
     }
@@ -209,8 +204,7 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
     inputAssemblyState.primitiveRestartEnable = inputAssembly.primitiveRestartEnable;
 
     vk::PipelineTessellationStateCreateInfo tessellationState = {};
-    tessellationState.patchControlPoints =
-        m_info.m_tessellationState.patchControlPoints;
+    tessellationState.patchControlPoints = m_info.m_tessellationState.patchControlPoints;
 
     const auto& viewport = m_info.m_viewportState;
     const bool hasDynamicViewportCount = viewport.viewportCount == 0;
@@ -235,14 +229,12 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
     const auto& rasterization = m_info.m_rasterizationState;
     vk::PipelineRasterizationStateCreateInfo rasterizationState = {};
     rasterizationState.depthClampEnable = rasterization.depthClampEnable;
-    rasterizationState.rasterizerDiscardEnable =
-        rasterization.rasterizerDiscardEnable;
+    rasterizationState.rasterizerDiscardEnable = rasterization.rasterizerDiscardEnable;
     rasterizationState.polygonMode = rasterization.polygonMode;
     rasterizationState.cullMode = rasterization.cullMode;
     rasterizationState.frontFace = rasterization.frontFace;
     rasterizationState.depthBiasEnable = rasterization.depthBiasEnable;
-    rasterizationState.depthBiasConstantFactor =
-        rasterization.depthBiasConstantFactor;
+    rasterizationState.depthBiasConstantFactor = rasterization.depthBiasConstantFactor;
     rasterizationState.depthBiasClamp = rasterization.depthBiasClamp;
     rasterizationState.depthBiasSlopeFactor = rasterization.depthBiasSlopeFactor;
     rasterizationState.lineWidth = rasterization.lineWidth;
@@ -273,8 +265,7 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
     vk::PipelineColorBlendStateCreateInfo colorBlendState = {};
     colorBlendState.logicOpEnable = colorBlend.logicOpEnable;
     colorBlendState.logicOp = colorBlend.logicOp;
-    colorBlendState.attachmentCount =
-        static_cast<uint32_t>(colorBlend.attachments.size());
+    colorBlendState.attachmentCount = static_cast<uint32_t>(colorBlend.attachments.size());
     colorBlendState.pAttachments =
         colorBlend.attachments.empty() ? nullptr : colorBlend.attachments.data();
     for (std::size_t i = 0; i < std::size(colorBlend.blendConstants); ++i)
@@ -284,21 +275,15 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
 
     const auto& dynamic = m_info.m_dynamicState;
     std::vector<vk::DynamicState> dynamicStates = dynamic.states;
-    const auto addDynamicState =
-        [&dynamicStates](vk::DynamicState state)
+    const auto addDynamicState = [&dynamicStates](vk::DynamicState state)
     {
-        if (std::find(dynamicStates.begin(), dynamicStates.end(), state) ==
-            dynamicStates.end())
+        if (std::find(dynamicStates.begin(), dynamicStates.end(), state) == dynamicStates.end())
         {
             dynamicStates.emplace_back(state);
         }
     };
-    const auto hasDynamicState =
-        [&dynamicStates](vk::DynamicState state)
-    {
-        return std::find(dynamicStates.begin(), dynamicStates.end(), state) !=
-               dynamicStates.end();
-    };
+    const auto hasDynamicState = [&dynamicStates](vk::DynamicState state)
+    { return std::find(dynamicStates.begin(), dynamicStates.end(), state) != dynamicStates.end(); };
     if (hasDynamicViewportCount)
     {
         if (hasDynamicState(vk::DynamicState::eViewport))
@@ -348,9 +333,8 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
     renderingInfo.viewMask = m_info.m_viewMask;
     renderingInfo.colorAttachmentCount =
         static_cast<uint32_t>(m_info.m_colorAttachmentFormats.size());
-    renderingInfo.pColorAttachmentFormats = m_info.m_colorAttachmentFormats.empty()
-                                                ? nullptr
-                                                : m_info.m_colorAttachmentFormats.data();
+    renderingInfo.pColorAttachmentFormats =
+        m_info.m_colorAttachmentFormats.empty() ? nullptr : m_info.m_colorAttachmentFormats.data();
     renderingInfo.depthAttachmentFormat = m_info.m_depthAttachmentFormat;
     renderingInfo.stencilAttachmentFormat = m_info.m_stencilAttachmentFormat;
 
@@ -376,10 +360,9 @@ VulkanGraphicsPipeline::VulkanGraphicsPipeline(
         createInfo.pNext = &renderingInfo;
     }
 
-    m_handle =
-        m_device->GetHandle()
-            .createGraphicsPipeline(nullptr, createInfo, nullptr, GetDispatcher())
-            .value;
+    m_handle = m_device->GetHandle()
+                   .createGraphicsPipeline(nullptr, createInfo, nullptr, GetDispatcher())
+                   .value;
 }
 
 VulkanGraphicsPipeline::~VulkanGraphicsPipeline() = default;
@@ -419,8 +402,7 @@ VulkanComputePipeline::VulkanComputePipeline(
 
     vk::ComputePipelineCreateInfo createInfo = {};
     createInfo.flags = m_info.m_flags;
-    createInfo.stage =
-        static_cast<vk::PipelineShaderStageCreateInfo>(m_info.m_stage);
+    createInfo.stage = static_cast<vk::PipelineShaderStageCreateInfo>(m_info.m_stage);
     createInfo.layout = m_info.m_layout->GetHandle();
 
     const vk::PipelineShaderStageRequiredSubgroupSizeCreateInfo subgroupSize{
@@ -430,10 +412,9 @@ VulkanComputePipeline::VulkanComputePipeline(
         createInfo.stage.pNext = &subgroupSize;
     }
 
-    m_handle =
-        m_device->GetHandle()
-            .createComputePipeline(nullptr, createInfo, nullptr, GetDispatcher())
-            .value;
+    m_handle = m_device->GetHandle()
+                   .createComputePipeline(nullptr, createInfo, nullptr, GetDispatcher())
+                   .value;
     m_bindPoint = vk::PipelineBindPoint::eCompute;
 }
 

@@ -21,8 +21,9 @@ namespace
 
 constexpr vk::Format BufferFormat = vk::Format::eR32G32B32A32Sfloat;
 constexpr vk::ImageSubresourceRange ColorRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
-constexpr sd::VulkanMipmap::ImageState FragmentSampled{vk::ImageLayout::eShaderReadOnlyOptimal,
-    vk::PipelineStageFlagBits2::eFragmentShader, vk::AccessFlagBits2::eShaderSampledRead};
+constexpr sd::VulkanMipmap::ImageState FragmentSampled{
+    vk::ImageLayout::eShaderReadOnlyOptimal, vk::PipelineStageFlagBits2::eFragmentShader,
+    vk::AccessFlagBits2::eShaderSampledRead};
 
 struct alignas(16) Uniforms
 {
@@ -36,8 +37,9 @@ struct alignas(16) Uniforms
     std::array<Float4, 4> channelTime;
     std::array<Float4, 4> channelResolution;
 };
-static_assert(sizeof(Uniforms) == 192 && offsetof(Uniforms, channelTime) == 64 &&
-              offsetof(Uniforms, channelResolution) == 128);
+static_assert(
+    sizeof(Uniforms) == 192 && offsetof(Uniforms, channelTime) == 64 &&
+    offsetof(Uniforms, channelResolution) == 128);
 
 bool IsSrgb(vk::Format format)
 {
@@ -69,8 +71,8 @@ CompiledShaders CompileShaders(const EffectConfig& config)
     sd::GLSLCompiler compiler;
     compiler.SetTargetVulkanVersion(shaderc_env_version_vulkan_1_3);
     const rad::FilePath assetDirectory = GetAssetDirectory();
-    auto vertex = compiler.CompileFileToSpv(vk::ShaderStageFlagBits::eVertex,
-                                            assetDirectory / "ShaderToy.vert");
+    auto vertex = compiler.CompileFileToSpv(
+        vk::ShaderStageFlagBits::eVertex, assetDirectory / "ShaderToy.vert");
     if (!vertex)
     {
         throw std::runtime_error("Vertex shader: " + vertex.assume_error().message);
@@ -108,14 +110,16 @@ CompiledShaders CompileShaders(const EffectConfig& config)
     return shaders;
 }
 
-Renderer::Renderer(sd::VulkanDevice* device, EffectConfig config, CompiledShaders shaders,
-                   uint32_t frameSlotCount) :
+Renderer::Renderer(
+    sd::VulkanDevice* device, EffectConfig config, CompiledShaders shaders,
+    uint32_t frameSlotCount) :
     m_device(device),
     m_config(std::move(config)),
     m_frameSlotCount(frameSlotCount)
 {
-    if (device == nullptr || frameSlotCount == 0 || shaders.fragments.size() != m_config.passes.size() ||
-        shaders.vertex.empty() || shaders.fragments.empty())
+    if (device == nullptr || frameSlotCount == 0 ||
+        shaders.fragments.size() != m_config.passes.size() || shaders.vertex.empty() ||
+        shaders.fragments.empty())
     {
         throw std::invalid_argument("Renderer requires a device, frame slots and compiled passes");
     }
@@ -198,27 +202,33 @@ Renderer::Renderer(sd::VulkanDevice* device, EffectConfig config, CompiledShader
             {
                 const rad::FilePath texturePath =
                     (GetAssetDirectory() / rad::MakeFilePath(input->name)).lexically_normal();
-                const auto key = std::tuple{texturePath, input->vflip,
-                                            input->filter == TextureFilter::Mipmap};
+                const auto key =
+                    std::tuple{texturePath, input->vflip, input->filter == TextureFilter::Mipmap};
                 auto found = textures.find(key);
                 if (found == textures.end())
                 {
-                    found = textures.emplace(
-                        key, LoadTexture(device, texturePath, input->vflip,
-                                          input->filter == TextureFilter::Mipmap)).first;
+                    found = textures
+                                .emplace(
+                                    key, LoadTexture(
+                                             device, texturePath, input->vflip,
+                                             input->filter == TextureFilter::Mipmap))
+                                .first;
                 }
                 channelInput.texture = found->second;
-                samplingFeatures = device->GetPhysicalDevice()
-                                       .getFormatProperties(found->second.image->GetFormat(),
-                                                             device->GetDispatcher())
-                                       .optimalTilingFeatures;
+                samplingFeatures =
+                    device->GetPhysicalDevice()
+                        .getFormatProperties(
+                            found->second.image->GetFormat(), device->GetDispatcher())
+                        .optimalTilingFeatures;
             }
             // Unbound channels use nearest sampling of the 1x1 black texture.
             const bool nearest = !input || input->filter == TextureFilter::Nearest;
-            if (!nearest && !(samplingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
+            if (!nearest &&
+                !(samplingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
             {
-                throw std::runtime_error("Linear sampling is unsupported in pass " +
-                                         m_config.passes[i].name + "; use filter: nearest");
+                throw std::runtime_error(
+                    "Linear sampling is unsupported in pass " + m_config.passes[i].name +
+                    "; use filter: nearest");
             }
             const bool mipmaps = input && input->filter == TextureFilter::Mipmap;
             const bool repeat = input && input->repeat;
@@ -227,12 +237,17 @@ Renderer::Renderer(sd::VulkanDevice* device, EffectConfig config, CompiledShader
             auto sampler = samplers.find(samplerKey);
             if (sampler == samplers.end())
             {
-                sampler = samplers.emplace(
-                    samplerKey, device->CreateSampler(
-                        nearest ? vk::Filter::eNearest : vk::Filter::eLinear,
-                        repeat ? vk::SamplerAddressMode::eRepeat : vk::SamplerAddressMode::eClampToEdge,
-                        mipmaps ? vk::SamplerMipmapMode::eLinear : vk::SamplerMipmapMode::eNearest,
-                        mipmaps ? VK_LOD_CLAMP_NONE : 0.0f)).first;
+                sampler =
+                    samplers
+                        .emplace(
+                            samplerKey, device->CreateSampler(
+                                            nearest ? vk::Filter::eNearest : vk::Filter::eLinear,
+                                            repeat ? vk::SamplerAddressMode::eRepeat
+                                                   : vk::SamplerAddressMode::eClampToEdge,
+                                            mipmaps ? vk::SamplerMipmapMode::eLinear
+                                                    : vk::SamplerMipmapMode::eNearest,
+                                            mipmaps ? VK_LOD_CLAMP_NONE : 0.0f))
+                        .first;
             }
             channelInput.sampler = sampler->second;
         }
@@ -242,9 +257,9 @@ Renderer::Renderer(sd::VulkanDevice* device, EffectConfig config, CompiledShader
 void Renderer::CreateRenderTarget(RenderTarget& target, vk::Extent2D extent, bool mipmaps)
 {
     const auto& limits = m_device->GetProperties().limits;
-    if (extent.width == 0 || extent.height == 0 ||
-        extent.width > limits.maxImageDimension2D || extent.height > limits.maxImageDimension2D ||
-        extent.width > limits.maxFramebufferWidth || extent.height > limits.maxFramebufferHeight)
+    if (extent.width == 0 || extent.height == 0 || extent.width > limits.maxImageDimension2D ||
+        extent.height > limits.maxImageDimension2D || extent.width > limits.maxFramebufferWidth ||
+        extent.height > limits.maxFramebufferHeight)
     {
         throw std::invalid_argument("Buffer extent exceeds Vulkan device limits");
     }
@@ -258,7 +273,8 @@ void Renderer::CreateRenderTarget(RenderTarget& target, vk::Extent2D extent, boo
     target.image = m_device->CreateImage2D(
         extent.width, extent.height, BufferFormat, usage, VMA_MEMORY_USAGE_AUTO, 0, levels);
     target.attachmentView = target.image->CreateView2D();
-    target.sampledView = levels == 1 ? target.attachmentView : target.image->CreateView2D(0, levels);
+    target.sampledView =
+        levels == 1 ? target.attachmentView : target.image->CreateView2D(0, levels);
     if (!target.mipmap)
     {
         target.mipmap = std::make_unique<sd::VulkanMipmap>(m_device.get());
@@ -309,8 +325,9 @@ void Renderer::InitializeTargets()
             vk::ImageLayout::eTransferDstOptimal, vk::PipelineStageFlagBits2::eNone,
             vk::AccessFlagBits2::eNone, vk::PipelineStageFlagBits2::eClear,
             vk::AccessFlagBits2::eTransferWrite);
-        command->ClearColorImage(target.image->GetHandle(), vk::ImageLayout::eTransferDstOptimal,
-                                  vk::ClearColorValue(Float4{}), range);
+        command->ClearColorImage(
+            target.image->GetHandle(), vk::ImageLayout::eTransferDstOptimal,
+            vk::ClearColorValue(Float4{}), range);
         command->ImageMemoryBarrier(
             target.image->GetHandle(), range, vk::ImageLayout::eTransferDstOptimal,
             vk::ImageLayout::eShaderReadOnlyOptimal, vk::PipelineStageFlagBits2::eClear,
@@ -349,8 +366,8 @@ void Renderer::CreatePipeline(std::size_t passIndex, vk::Format format)
     m_passes[passIndex].pipeline = m_device->CreateGraphicsPipeline(info);
 }
 
-void Renderer::UpdatePassResources(std::size_t passIndex, uint32_t frameSlot,
-                                   const FrameData& frame)
+void Renderer::UpdatePassResources(
+    std::size_t passIndex, uint32_t frameSlot, const FrameData& frame)
 {
     Pass& runtime = m_passes[passIndex];
     const float width = static_cast<float>(runtime.extent.width);
@@ -363,8 +380,9 @@ void Renderer::UpdatePassResources(std::size_t passIndex, uint32_t frameSlot,
     uniform.frame = static_cast<int32_t>(frame.index);
     uniform.frameRate = frame.frameRate;
     uniform.sampleRate = 44100.0f;
-    uniform.mouse = {frame.mouse[0] * width, frame.mouse[1] * height,
-                     frame.mouse[2] * width, frame.mouse[3] * height};
+    uniform.mouse = {
+        frame.mouse[0] * width, frame.mouse[1] * height, frame.mouse[2] * width,
+        frame.mouse[3] * height};
     uniform.date = frame.date;
     std::array<vk::DescriptorImageInfo, 4> images;
     std::array<vk::WriteDescriptorSet, 4> writes;
@@ -376,8 +394,9 @@ void Renderer::UpdatePassResources(std::size_t passIndex, uint32_t frameSlot,
         const sd::VulkanImageView* view = m_black.sampledView.get();
         if (input.sourcePassIndex)
         {
-            const RenderTarget& source = m_passes[*input.sourcePassIndex].targets[
-                input.samplePreviousFrame ? previous : current];
+            const RenderTarget& source =
+                m_passes[*input.sourcePassIndex]
+                    .targets[input.samplePreviousFrame ? previous : current];
             image = source.image.get();
             view = source.sampledView.get();
             uniform.channelTime[channel][0] = source.time;
@@ -390,8 +409,8 @@ void Renderer::UpdatePassResources(std::size_t passIndex, uint32_t frameSlot,
         if (input.sourcePassIndex || input.texture.image)
         {
             uniform.channelResolution[channel] = {
-                static_cast<float>(image->GetWidth()),
-                static_cast<float>(image->GetHeight()), 1.0f, 0.0f};
+                static_cast<float>(image->GetWidth()), static_cast<float>(image->GetHeight()), 1.0f,
+                0.0f};
         }
         if (runtime.boundViews[frameSlot][channel] != view->GetHandle())
         {
@@ -399,22 +418,23 @@ void Renderer::UpdatePassResources(std::size_t passIndex, uint32_t frameSlot,
                 input.sampler->GetHandle(), view->GetHandle(),
                 vk::ImageLayout::eShaderReadOnlyOptimal};
             writes[writeCount++] = vk::WriteDescriptorSet{
-                runtime.descriptorSets[frameSlot]->GetHandle(), channel + 1, 0, 1,
-                vk::DescriptorType::eCombinedImageSampler, &images[channel]};
+                runtime.descriptorSets[frameSlot]->GetHandle(), channel + 1,     0, 1,
+                vk::DescriptorType::eCombinedImageSampler,      &images[channel]};
             runtime.boundViews[frameSlot][channel] = view->GetHandle();
         }
     }
     if (writeCount != 0)
     {
-        m_device->UpdateDescriptorSets(vk::ArrayProxy<const vk::WriteDescriptorSet>{
-            writeCount, writes.data()});
+        m_device->UpdateDescriptorSets(
+            vk::ArrayProxy<const vk::WriteDescriptorSet>{writeCount, writes.data()});
     }
     const vk::DeviceSize offset = m_uniformStride * (passIndex * m_frameSlotCount + frameSlot);
     std::memcpy(m_uniformMapping + offset, &uniform, sizeof(uniform));
 }
 
-void Renderer::Render(sd::VulkanCommandBuffer* command, sd::VulkanImageView* screen,
-                      uint32_t frameSlot, const FrameData& frame)
+void Renderer::Render(
+    sd::VulkanCommandBuffer* command, sd::VulkanImageView* screen, uint32_t frameSlot,
+    const FrameData& frame)
 {
     if (frameSlot >= m_frameSlotCount ||
         frame.index > static_cast<uint32_t>(std::numeric_limits<int32_t>::max()))
@@ -448,8 +468,9 @@ void Renderer::Render(sd::VulkanCommandBuffer* command, sd::VulkanImageView* scr
         const vk::Rect2D area{{0, 0}, runtime.extent};
         command->BeginRendering({attachment}, nullptr, nullptr, &area);
         command->BindPipeline(vk::PipelineBindPoint::eGraphics, runtime.pipeline->GetHandle());
-        command->BindDescriptorSets(vk::PipelineBindPoint::eGraphics, m_layout->GetHandle(),
-                                     0, runtime.descriptorSets[frameSlot]->GetHandle());
+        command->BindDescriptorSets(
+            vk::PipelineBindPoint::eGraphics, m_layout->GetHandle(), 0,
+            runtime.descriptorSets[frameSlot]->GetHandle());
         command->SetViewportWithCount(vk::Viewport{0.0f, 0.0f, width, height, 0.0f, 1.0f});
         command->SetScissorWithCount(area);
         command->Draw(3, 1, 0, 0);
@@ -458,7 +479,8 @@ void Renderer::Render(sd::VulkanCommandBuffer* command, sd::VulkanImageView* scr
         {
             output.mipmap->Execute(
                 command,
-                {vk::ImageLayout::eColorAttachmentOptimal, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                {vk::ImageLayout::eColorAttachmentOptimal,
+                 vk::PipelineStageFlagBits2::eColorAttachmentOutput,
                  vk::AccessFlagBits2::eColorAttachmentWrite},
                 FragmentSampled, FragmentSampled);
             output.time = frame.time;

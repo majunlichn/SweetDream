@@ -10,11 +10,11 @@ class VulkanInstance;
 class VulkanSurface : public rad::RefCounted<VulkanSurface>
 {
 public:
-    static rad::Ref<VulkanSurface> Create(rad::Ref<VulkanInstance> instance,
-                                          vk::SurfaceKHR surface);
+    static rad::Ref<VulkanSurface> Create(
+        rad::Ref<VulkanInstance> instance, vk::SurfaceKHR surface);
 
-    VulkanSurface(rad::Ref<VulkanInstance> instance,
-                  const vk::DisplaySurfaceCreateInfoKHR& createInfo);
+    VulkanSurface(
+        rad::Ref<VulkanInstance> instance, const vk::DisplaySurfaceCreateInfoKHR& createInfo);
     VulkanSurface(rad::Ref<VulkanInstance> instance, vk::SurfaceKHR surface);
     ~VulkanSurface();
 

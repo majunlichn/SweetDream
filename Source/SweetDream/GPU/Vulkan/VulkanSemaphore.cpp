@@ -7,8 +7,8 @@
 namespace sd
 {
 
-VulkanSemaphore::VulkanSemaphore(rad::Ref<VulkanDevice> device,
-                                 const vk::SemaphoreCreateInfo& createInfo) :
+VulkanSemaphore::VulkanSemaphore(
+    rad::Ref<VulkanDevice> device, const vk::SemaphoreCreateInfo& createInfo) :
     m_device(std::move(device))
 {
     if (!m_device)
@@ -16,8 +16,7 @@ VulkanSemaphore::VulkanSemaphore(rad::Ref<VulkanDevice> device,
         throw std::invalid_argument("VulkanSemaphore requires a valid VulkanDevice");
     }
 
-    m_handle =
-        m_device->GetHandle().createSemaphore(createInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createSemaphore(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanSemaphore::~VulkanSemaphore()

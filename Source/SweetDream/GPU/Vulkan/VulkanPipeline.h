@@ -10,11 +10,11 @@ namespace sd
 class VulkanDevice;
 class VulkanRenderPass;
 
-[[nodiscard]] constexpr vk::PipelineColorBlendAttachmentState
-MakeOpaqueColorBlendAttachmentState(
-    vk::ColorComponentFlags colorWriteMask =
-        vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA) noexcept
+[[nodiscard]] constexpr vk::PipelineColorBlendAttachmentState MakeOpaqueColorBlendAttachmentState(
+    vk::ColorComponentFlags colorWriteMask = vk::ColorComponentFlagBits::eR |
+                                             vk::ColorComponentFlagBits::eG |
+                                             vk::ColorComponentFlagBits::eB |
+                                             vk::ColorComponentFlagBits::eA) noexcept
 {
     vk::PipelineColorBlendAttachmentState state;
     state.blendEnable = VK_FALSE;
@@ -25,8 +25,7 @@ MakeOpaqueColorBlendAttachmentState(
 class VulkanShaderModule : public rad::RefCounted<VulkanShaderModule>
 {
 public:
-    VulkanShaderModule(rad::Ref<VulkanDevice> device,
-                       const vk::ShaderModuleCreateInfo& createInfo);
+    VulkanShaderModule(rad::Ref<VulkanDevice> device, const vk::ShaderModuleCreateInfo& createInfo);
     ~VulkanShaderModule();
 
     VulkanShaderModule(const VulkanShaderModule&) = delete;
@@ -44,8 +43,8 @@ private:
 class VulkanPipelineLayout : public rad::RefCounted<VulkanPipelineLayout>
 {
 public:
-    VulkanPipelineLayout(rad::Ref<VulkanDevice> device,
-                         const vk::PipelineLayoutCreateInfo& createInfo);
+    VulkanPipelineLayout(
+        rad::Ref<VulkanDevice> device, const vk::PipelineLayoutCreateInfo& createInfo);
     ~VulkanPipelineLayout();
 
     VulkanPipelineLayout(const VulkanPipelineLayout&) = delete;
@@ -72,10 +71,7 @@ public:
     [[nodiscard]] VulkanDevice* GetDevice() const noexcept { return m_device.get(); }
     [[nodiscard]] const vk::detail::DispatchLoaderDynamic& GetDispatcher() const noexcept;
     [[nodiscard]] const vk::Pipeline& GetHandle() const noexcept { return m_handle; }
-    [[nodiscard]] vk::PipelineBindPoint GetBindPoint() const noexcept
-    {
-        return m_bindPoint;
-    }
+    [[nodiscard]] vk::PipelineBindPoint GetBindPoint() const noexcept { return m_bindPoint; }
 
 protected:
     rad::Ref<VulkanDevice> m_device;
@@ -87,10 +83,9 @@ struct VulkanShaderStageInfo : public rad::RefCounted<VulkanShaderStageInfo>
 {
 public:
     VulkanShaderStageInfo() = default;
-    VulkanShaderStageInfo(vk::ShaderStageFlagBits stage,
-                          rad::Ref<VulkanShaderModule> module,
-                          std::string_view entryPoint = "main",
-                          vk::PipelineShaderStageCreateFlags flags = {});
+    VulkanShaderStageInfo(
+        vk::ShaderStageFlagBits stage, rad::Ref<VulkanShaderModule> module,
+        std::string_view entryPoint = "main", vk::PipelineShaderStageCreateFlags flags = {});
     VulkanShaderStageInfo(const VulkanShaderStageInfo& other);
     VulkanShaderStageInfo& operator=(const VulkanShaderStageInfo& other);
     ~VulkanShaderStageInfo() = default;
@@ -101,8 +96,7 @@ public:
         const std::size_t offset = m_specData.size();
         m_specData.resize(offset + sizeof(value));
         std::memcpy(m_specData.data() + offset, &value, sizeof(value));
-        m_specMapEntries.emplace_back(constantID, static_cast<uint32_t>(offset),
-                                      sizeof(T));
+        m_specMapEntries.emplace_back(constantID, static_cast<uint32_t>(offset), sizeof(T));
 
         m_specInfo.mapEntryCount = static_cast<uint32_t>(m_specMapEntries.size());
         m_specInfo.pMapEntries = m_specMapEntries.data();
@@ -121,8 +115,7 @@ public:
     std::vector<uint8_t> m_specData;
 }; // struct VulkanShaderStageInfo
 
-struct VulkanGraphicsPipelineCreateInfo
-    : public rad::RefCounted<VulkanGraphicsPipelineCreateInfo>
+struct VulkanGraphicsPipelineCreateInfo : public rad::RefCounted<VulkanGraphicsPipelineCreateInfo>
 {
     VulkanGraphicsPipelineCreateInfo();
     ~VulkanGraphicsPipelineCreateInfo();
@@ -221,16 +214,15 @@ struct VulkanGraphicsPipelineCreateInfo
 class VulkanGraphicsPipeline : public VulkanPipeline
 {
 public:
-    VulkanGraphicsPipeline(rad::Ref<VulkanDevice> device,
-                           const VulkanGraphicsPipelineCreateInfo& info);
+    VulkanGraphicsPipeline(
+        rad::Ref<VulkanDevice> device, const VulkanGraphicsPipelineCreateInfo& info);
     ~VulkanGraphicsPipeline() override;
 
 private:
     VulkanGraphicsPipelineCreateInfo m_info;
 }; // class VulkanGraphicsPipeline
 
-struct VulkanComputePipelineCreateInfo
-    : public rad::RefCounted<VulkanComputePipelineCreateInfo>
+struct VulkanComputePipelineCreateInfo : public rad::RefCounted<VulkanComputePipelineCreateInfo>
 {
     VulkanComputePipelineCreateInfo();
     ~VulkanComputePipelineCreateInfo();
@@ -244,8 +236,8 @@ struct VulkanComputePipelineCreateInfo
 class VulkanComputePipeline : public VulkanPipeline
 {
 public:
-    VulkanComputePipeline(rad::Ref<VulkanDevice> device,
-                          const VulkanComputePipelineCreateInfo& info);
+    VulkanComputePipeline(
+        rad::Ref<VulkanDevice> device, const VulkanComputePipelineCreateInfo& info);
     ~VulkanComputePipeline() override;
 
 private:

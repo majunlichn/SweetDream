@@ -97,20 +97,21 @@ void MainWindow::OnDestroyed()
 
 void MainWindow::OnKeyDown(const SDL_KeyboardEvent& event)
 {
-    SD_LOG(debug, "MainWindow::OnKeyDown: key={}, repeat={}", SDL_GetKeyName(event.key),
-           event.repeat);
+    SD_LOG(
+        debug, "MainWindow::OnKeyDown: key={}, repeat={}", SDL_GetKeyName(event.key), event.repeat);
 }
 
 void MainWindow::OnKeyUp(const SDL_KeyboardEvent& event)
 {
-    SD_LOG(debug, "MainWindow::OnKeyUp: key={}, repeat={}", SDL_GetKeyName(event.key),
-           event.repeat);
+    SD_LOG(
+        debug, "MainWindow::OnKeyUp: key={}, repeat={}", SDL_GetKeyName(event.key), event.repeat);
 }
 
 void MainWindow::OnTextEditing(const SDL_TextEditingEvent& event)
 {
-    SD_LOG(debug, "MainWindow::OnTextEditing: text='{}', start={}, length={}", event.text,
-           event.start, event.length);
+    SD_LOG(
+        debug, "MainWindow::OnTextEditing: text='{}', start={}, length={}", event.text, event.start,
+        event.length);
 }
 
 void MainWindow::OnTextInput(const SDL_TextInputEvent& event)
@@ -120,14 +121,14 @@ void MainWindow::OnTextInput(const SDL_TextInputEvent& event)
 
 void MainWindow::OnMouseMove(const SDL_MouseMotionEvent& event)
 {
-    SD_LOG(debug, "MainWindow::OnMouseMove: position=({:4.0f}, {:4.0f}), delta=({:4.0f}, {:4.0f})",
-           event.x, event.y, event.xrel, event.yrel);
+    SD_LOG(
+        debug, "MainWindow::OnMouseMove: position=({:4.0f}, {:4.0f}), delta=({:4.0f}, {:4.0f})",
+        event.x, event.y, event.xrel, event.yrel);
 }
 
 void MainWindow::OnMouseButtonDown(const SDL_MouseButtonEvent& event)
 {
-    SD_LOG(debug, "MainWindow::OnMouseButtonDown: button={}",
-           GetMouseButtonName(event.button));
+    SD_LOG(debug, "MainWindow::OnMouseButtonDown: button={}", GetMouseButtonName(event.button));
 }
 
 void MainWindow::OnMouseButtonUp(const SDL_MouseButtonEvent& event)

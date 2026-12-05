@@ -32,6 +32,8 @@ enum class SceneTreeAction
     CollapseAll
 };
 
-[[nodiscard]] SceneResource DrawSceneTree(const sd::Scene& scene, ImGuiID inspectedRow, SceneTreeAction action);
-void DrawResourceInfo(SceneResource& resource, const rad::FilePath& modelDirectory, bool focus,
-                      std::optional<ImVec2> panelTopRight);
+[[nodiscard]] SceneResource DrawSceneTree(
+    const sd::Scene& scene, ImGuiID inspectedRow, SceneTreeAction action);
+void DrawResourceInfo(
+    SceneResource& resource, const rad::FilePath& modelDirectory, bool focus,
+    std::optional<ImVec2> panelTopRight);

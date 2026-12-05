@@ -54,7 +54,8 @@ struct CommandLineOptions
 
 [[nodiscard]] CommandLineOptions ParseCommandLineOptions(std::span<const std::string> arguments);
 [[nodiscard]] rad::FilePath GetAssetDirectory();
-[[nodiscard]] EffectConfig ParseEffectConfig(const std::string& json, const rad::FilePath& directory);
+[[nodiscard]] EffectConfig ParseEffectConfig(
+    const std::string& json, const rad::FilePath& directory);
 [[nodiscard]] EffectConfig LoadEffectConfig(const rad::FilePath& path);
 
 } // namespace shadertoy

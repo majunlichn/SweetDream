@@ -7,8 +7,8 @@
 namespace sd
 {
 
-VulkanQueryPool::VulkanQueryPool(rad::Ref<VulkanDevice> device,
-                                 const vk::QueryPoolCreateInfo& createInfo) :
+VulkanQueryPool::VulkanQueryPool(
+    rad::Ref<VulkanDevice> device, const vk::QueryPoolCreateInfo& createInfo) :
     m_device(std::move(device)),
     m_flags(createInfo.flags),
     m_queryType(createInfo.queryType),
@@ -24,8 +24,7 @@ VulkanQueryPool::VulkanQueryPool(rad::Ref<VulkanDevice> device,
         throw std::invalid_argument("VulkanQueryPool query count must be greater than zero");
     }
 
-    m_handle =
-        m_device->GetHandle().createQueryPool(createInfo, nullptr, GetDispatcher());
+    m_handle = m_device->GetHandle().createQueryPool(createInfo, nullptr, GetDispatcher());
 }
 
 VulkanQueryPool::~VulkanQueryPool()
@@ -44,29 +43,25 @@ const vk::detail::DispatchLoaderDynamic& VulkanQueryPool::GetDispatcher() const 
 
 void VulkanQueryPool::Reset(uint32_t firstQuery, uint32_t queryCount)
 {
-    if (firstQuery >= m_queryCount || queryCount == 0 ||
-        queryCount > m_queryCount - firstQuery)
+    if (firstQuery >= m_queryCount || queryCount == 0 || queryCount > m_queryCount - firstQuery)
     {
         throw std::out_of_range("VulkanQueryPool reset range is invalid");
     }
 
-    m_device->GetHandle().resetQueryPool(m_handle, firstQuery, queryCount,
-                                         GetDispatcher());
+    m_device->GetHandle().resetQueryPool(m_handle, firstQuery, queryCount, GetDispatcher());
 }
 
 vk::Result VulkanQueryPool::GetResults(
-    uint32_t firstQuery, uint32_t queryCount, size_t dataSize, void* data,
-    vk::DeviceSize stride, vk::QueryResultFlags flags) const
+    uint32_t firstQuery, uint32_t queryCount, size_t dataSize, void* data, vk::DeviceSize stride,
+    vk::QueryResultFlags flags) const
 {
-    if (firstQuery >= m_queryCount || queryCount == 0 ||
-        queryCount > m_queryCount - firstQuery)
+    if (firstQuery >= m_queryCount || queryCount == 0 || queryCount > m_queryCount - firstQuery)
     {
         throw std::out_of_range("VulkanQueryPool result range is invalid");
     }
 
     return SD_CHECK_VKRESULT(m_device->GetHandle().getQueryPoolResults(
-        m_handle, firstQuery, queryCount, dataSize, data, stride, flags,
-        GetDispatcher()));
+        m_handle, firstQuery, queryCount, dataSize, data, stride, flags, GetDispatcher()));
 }
 
 } // namespace sd

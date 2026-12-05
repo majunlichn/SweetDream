@@ -52,9 +52,9 @@ VKAPI_ATTR vk::Bool32 VKAPI_CALL VulkanDebugUtilsMessengerCallback(
 
 } // namespace
 
-rad::Ref<VulkanInstance> VulkanInstance::Create(std::string_view appName, uint32_t appVersion,
-                                                std::string_view engineName, uint32_t engineVersion,
-                                                const sd::StringSet& requiredExtensions)
+rad::Ref<VulkanInstance> VulkanInstance::Create(
+    std::string_view appName, uint32_t appVersion, std::string_view engineName,
+    uint32_t engineVersion, const sd::StringSet& requiredExtensions)
 {
     rad::Ref<VulkanInstance> instance{new VulkanInstance};
     if (!instance->Init(appName, appVersion, engineName, engineVersion, requiredExtensions))
@@ -97,9 +97,9 @@ std::vector<vk::ExtensionProperties> VulkanInstance::EnumerateInstanceExtensions
     return vk::enumerateInstanceExtensionProperties(layerName, m_dispatcher);
 }
 
-bool VulkanInstance::Init(std::string_view appName, uint32_t appVersion,
-                          std::string_view engineName, uint32_t engineVersion,
-                          const sd::StringSet& requiredExtensions)
+bool VulkanInstance::Init(
+    std::string_view appName, uint32_t appVersion, std::string_view engineName,
+    uint32_t engineVersion, const sd::StringSet& requiredExtensions)
 {
     if (m_handle)
     {
@@ -173,8 +173,9 @@ bool VulkanInstance::Init(std::string_view appName, uint32_t appVersion,
             const VkResult result = m_dispatcher.vkEnumerateInstanceVersion(&apiVersion);
             if (result != VK_SUCCESS)
             {
-                SD_LOG(err, "vkEnumerateInstanceVersion failed with result {}",
-                       static_cast<int>(result));
+                SD_LOG(
+                    err, "vkEnumerateInstanceVersion failed with result {}",
+                    static_cast<int>(result));
                 return false;
             }
         }
@@ -186,8 +187,9 @@ bool VulkanInstance::Init(std::string_view appName, uint32_t appVersion,
         }
         if (m_apiVersion.IsLowerThan(VK_API_VERSION_1_1))
         {
-            SD_LOG(err, "Vulkan loader {} is unsupported. Please update the Vulkan runtime.",
-                   m_apiVersion.ToString());
+            SD_LOG(
+                err, "Vulkan loader {} is unsupported. Please update the Vulkan runtime.",
+                m_apiVersion.ToString());
             return false;
         }
 

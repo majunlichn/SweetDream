@@ -25,7 +25,7 @@ namespace
 
 constexpr uint32_t ImGuiLinearOutputSpirv[] =
 #include "ImGuiLinearOutput.inc"
-;
+    ;
 
 void CheckVkResult(VkResult err)
 {
@@ -98,12 +98,12 @@ bool VulkanGuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool>
             SD_LOG(err, "VulkanGuiContext descriptor pool must belong to the window device");
             return false;
         }
-        if (!HasAllBits(descriptorPool->GetFlags(),
-                        vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet))
+        if (!HasAllBits(
+                descriptorPool->GetFlags(), vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet))
         {
-            SD_LOG(err,
-                   "VulkanGuiContext descriptor pool requires "
-                   "VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT");
+            SD_LOG(
+                err, "VulkanGuiContext descriptor pool requires "
+                     "VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT");
             return false;
         }
     }
@@ -147,9 +147,7 @@ bool VulkanGuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool>
     if (!ImGui_ImplVulkan_LoadFunctions(
             static_cast<uint32_t>(device->GetApiVersion()),
             [](const char* functionName, void* userData) -> PFN_vkVoidFunction
-            {
-                return static_cast<VulkanInstance*>(userData)->GetProcAddr(functionName);
-            },
+            { return static_cast<VulkanInstance*>(userData)->GetProcAddr(functionName); },
             instance))
     {
         SD_LOG(err, "ImGui_ImplVulkan_LoadFunctions failed");
@@ -282,8 +280,8 @@ ImGuiStyle& VulkanGuiContext::GetStyle() const
     return ImGui::GetStyle();
 }
 
-ImFont* VulkanGuiContext::AddFontFromFileTTF(const char* filename, float sizePixels,
-                                             const ImFontConfig* fontCfg, const ImWchar* glyphRanges)
+ImFont* VulkanGuiContext::AddFontFromFileTTF(
+    const char* filename, float sizePixels, const ImFontConfig* fontCfg, const ImWchar* glyphRanges)
 {
     assert(filename != nullptr);
     MakeCurrent();
@@ -328,8 +326,8 @@ void VulkanGuiContext::Render(VulkanCommandBuffer* commandBuffer)
         return;
     }
 
-    ImGui_ImplVulkan_RenderDrawData(drawData,
-                                    static_cast<VkCommandBuffer>(commandBuffer->GetHandle()));
+    ImGui_ImplVulkan_RenderDrawData(
+        drawData, static_cast<VkCommandBuffer>(commandBuffer->GetHandle()));
 }
 
 void VulkanGuiContext::CreateMainPipeline()
@@ -368,7 +366,8 @@ void VulkanGuiContext::OnRenderTargetChanged(vk::Format colorFormat)
         ImGui_ImplVulkan_Shutdown();
         if (!InitVulkanBackend())
         {
-            throw std::runtime_error("Failed to reinitialize the ImGui Vulkan backend for the new color format");
+            throw std::runtime_error(
+                "Failed to reinitialize the ImGui Vulkan backend for the new color format");
         }
     }
     else
@@ -387,8 +386,9 @@ void VulkanGuiContext::OnSwapchainRecreated()
     const uint32_t frameLag = m_window->GetMaxFrameLag();
     if (frameLag < 2)
     {
-        SD_LOG(err, "VulkanGuiContext::OnSwapchainRecreated requires MaxFrameLag >= 2 (got {})",
-               frameLag);
+        SD_LOG(
+            err, "VulkanGuiContext::OnSwapchainRecreated requires MaxFrameLag >= 2 (got {})",
+            frameLag);
         return;
     }
 
