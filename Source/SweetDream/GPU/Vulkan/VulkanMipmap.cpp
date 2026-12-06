@@ -17,16 +17,16 @@ namespace
 {
 
 constexpr uint32_t GeneralRgba8[] =
-#include "VulkanMipmapGeneralRGBA8.inc"
+#include "Generated/SweetDream/GPU/Vulkan/Shaders/VulkanMipmapGeneralRGBA8.inc"
     ;
 constexpr uint32_t GeneralRgba32f[] =
-#include "VulkanMipmapGeneralRGBA32F.inc"
+#include "Generated/SweetDream/GPU/Vulkan/Shaders/VulkanMipmapGeneralRGBA32F.inc"
     ;
 constexpr uint32_t FastRgba8[] =
-#include "VulkanMipmapFastRGBA8.inc"
+#include "Generated/SweetDream/GPU/Vulkan/Shaders/VulkanMipmapFastRGBA8.inc"
     ;
 constexpr uint32_t FastRgba32f[] =
-#include "VulkanMipmapFastRGBA32F.inc"
+#include "Generated/SweetDream/GPU/Vulkan/Shaders/VulkanMipmapFastRGBA32F.inc"
     ;
 
 constexpr auto ComputeStage = vk::PipelineStageFlagBits2::eComputeShader;

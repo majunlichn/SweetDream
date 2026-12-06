@@ -1,4 +1,4 @@
-add_executable(ShaderToy
+set(SHADERTOY_SOURCES
     ShaderToy.cpp
     ShaderToyConfig.h
     ShaderToyConfig.cpp
@@ -10,6 +10,11 @@ add_executable(ShaderToy
     ShaderToy.vert
     ShaderToy.frag
 )
+add_executable(ShaderToy ${SHADERTOY_SOURCES})
+source_group(
+    TREE "${CMAKE_CURRENT_SOURCE_DIR}"
+    FILES ${SHADERTOY_SOURCES}
+)
 set_source_files_properties(ShaderToy.vert ShaderToy.frag
     PROPERTIES HEADER_FILE_ONLY TRUE)
 target_link_libraries(ShaderToy PRIVATE SweetDream::SweetDream)
@@ -18,6 +23,20 @@ set_target_properties(ShaderToy PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
 )
 
+set(SHADERTOY_ASSET_SOURCES
+    Shaders/MipmapTest/MipmapTest-1x1.json
+    Shaders/MipmapTest/MipmapTest-1x115.json
+    Shaders/MipmapTest/MipmapTest-133x73.json
+    Shaders/MipmapTest/MipmapTest-255x257.json
+    Shaders/MipmapTest/MipmapTest-256x128.json
+    Shaders/MipmapTest/MipmapTest-257x1.json
+    Shaders/MipmapTest/MipmapTest-BufferA.glsl
+    Shaders/MipmapTest/MipmapTest.glsl
+)
+source_group(
+    TREE "${CMAKE_CURRENT_SOURCE_DIR}/Shaders"
+    FILES ${SHADERTOY_ASSET_SOURCES}
+)
 add_custom_target(ShaderToyAssets
     COMMAND ${CMAKE_COMMAND} -E make_directory
         "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ShaderToy"
@@ -32,16 +51,9 @@ add_custom_target(ShaderToyAssets
         "${CMAKE_CURRENT_SOURCE_DIR}/Shaders"
         "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ShaderToy/Shaders"
     COMMENT "Copying ShaderToy shaders and JSON configurations"
-    SOURCES
-        Shaders/MipmapTest/MipmapTest-1x1.json
-        Shaders/MipmapTest/MipmapTest-1x115.json
-        Shaders/MipmapTest/MipmapTest-133x73.json
-        Shaders/MipmapTest/MipmapTest-255x257.json
-        Shaders/MipmapTest/MipmapTest-256x128.json
-        Shaders/MipmapTest/MipmapTest-257x1.json
-        Shaders/MipmapTest/MipmapTest-BufferA.glsl
-        Shaders/MipmapTest/MipmapTest.glsl
+    SOURCES ${SHADERTOY_ASSET_SOURCES}
 )
+set_target_properties(ShaderToyAssets PROPERTIES FOLDER Samples)
 add_dependencies(ShaderToy ShaderToyAssets)
 
 if(WIN32)

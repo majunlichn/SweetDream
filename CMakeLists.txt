@@ -103,6 +103,7 @@ set(SWEETDREAM_SOURCES
 set(RAD_BUILD_TESTS OFF CACHE BOOL "Build radcpp tests" FORCE)
 set(RAD_ENABLE_INSTALL OFF CACHE BOOL "Enable radcpp installation rules" FORCE)
 add_subdirectory(ThirdParty/radcpp)
+set_target_properties(rad PROPERTIES FOLDER ThirdParty)
 
 add_library(SweetDream STATIC)
 add_library(SweetDream::SweetDream ALIAS SweetDream)
@@ -116,6 +117,10 @@ source_group(
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 set(SD_MIPMAP_SHADER "${SD_PROJECT_ROOT}/Source/SweetDream/GPU/Vulkan/Shaders/Mipmap.comp")
 set(SD_NVPRO_PYRAMID_DIR "${SD_PROJECT_ROOT}/ThirdParty/nvpro_pyramid")
+# Generated files mirror the layout of Source and are included as "Generated/SweetDream/...".
+set(SD_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/Generated")
+set(SD_MIPMAP_GENERATED_DIR "${SD_GENERATED_DIR}/SweetDream/GPU/Vulkan/Shaders")
+file(MAKE_DIRECTORY "${SD_MIPMAP_GENERATED_DIR}")
 set_source_files_properties("${SD_MIPMAP_SHADER}" PROPERTIES HEADER_FILE_ONLY TRUE)
 foreach(FORMAT IN ITEMS RGBA8 RGBA32F)
     if(FORMAT STREQUAL "RGBA8")
@@ -129,7 +134,7 @@ foreach(FORMAT IN ITEMS RGBA8 RGBA32F)
         else()
             set(IS_FAST 0)
         endif()
-        set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/VulkanMipmap${MODE}${FORMAT}.inc")
+        set(OUTPUT "${SD_MIPMAP_GENERATED_DIR}/VulkanMipmap${MODE}${FORMAT}.inc")
         add_custom_command(
             OUTPUT "${OUTPUT}"
             COMMAND Vulkan::glslc --target-env=vulkan1.1 -O -mfmt=c
@@ -140,6 +145,11 @@ foreach(FORMAT IN ITEMS RGBA8 RGBA32F)
             VERBATIM
         )
         target_sources(SweetDream PRIVATE "${OUTPUT}")
+        source_group(
+            TREE "${SD_GENERATED_DIR}/SweetDream"
+            PREFIX "Generated"
+            FILES "${OUTPUT}"
+        )
     endforeach()
 endforeach()
 target_include_directories(SweetDream PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -313,7 +323,8 @@ if(SD_BUILD_GUI)
         Source/SweetDream/Gui/ImGuiLinearOutput.frag
     )
     set(IMGUI_LINEAR_OUTPUT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream/Gui/ImGuiLinearOutput.frag")
-    set(IMGUI_LINEAR_OUTPUT_SPIRV "${CMAKE_CURRENT_BINARY_DIR}/ImGuiLinearOutput.inc")
+    set(IMGUI_LINEAR_OUTPUT_SPIRV "${SD_GENERATED_DIR}/SweetDream/Gui/ImGuiLinearOutput.inc")
+    file(MAKE_DIRECTORY "${SD_GENERATED_DIR}/SweetDream/Gui")
     set_source_files_properties("${IMGUI_LINEAR_OUTPUT_SHADER}" PROPERTIES HEADER_FILE_ONLY TRUE)
     add_custom_command(
         OUTPUT "${IMGUI_LINEAR_OUTPUT_SPIRV}"
@@ -329,6 +340,11 @@ if(SD_BUILD_GUI)
     source_group(
         TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
         FILES ${SWEETDREAM_GUI_SOURCES}
+    )
+    source_group(
+        TREE "${SD_GENERATED_DIR}/SweetDream"
+        PREFIX "Generated"
+        FILES "${IMGUI_LINEAR_OUTPUT_SPIRV}"
     )
 
     target_link_libraries(SweetDream
@@ -372,13 +388,24 @@ if(SD_BUILD_SAMPLES AND SD_BUILD_GUI)
     add_subdirectory(Samples/ShaderToy)
     add_subdirectory(Samples/ModelViewer)
 
-    add_executable(HelloTriangle
+    set(HELLOTRIANGLE_SOURCES
         Samples/HelloTriangle/HelloTriangle.cpp
         Samples/HelloTriangle/MainWindow.h
         Samples/HelloTriangle/MainWindow.cpp
+    )
+    set(HELLOTRIANGLE_THIRDPARTY_SOURCES
         ThirdParty/imgui/imgui_demo.cpp
         ThirdParty/implot/implot_demo.cpp
     )
+    add_executable(HelloTriangle
+        ${HELLOTRIANGLE_SOURCES}
+        ${HELLOTRIANGLE_THIRDPARTY_SOURCES}
+    )
+    source_group(
+        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Samples/HelloTriangle"
+        FILES ${HELLOTRIANGLE_SOURCES}
+    )
+    source_group("ThirdParty" FILES ${HELLOTRIANGLE_THIRDPARTY_SOURCES})
     target_link_libraries(HelloTriangle
         PRIVATE SweetDream::SweetDream
     )
@@ -405,22 +432,27 @@ endif()
 if(SD_BUILD_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
-    add_executable(SweetDreamUnitTests
+    set(SWEETDREAM_TEST_SOURCES
         Tests/TestMain.cpp
         Tests/SceneTests.cpp
     )
+    add_executable(SweetDreamUnitTests)
     if(TARGET ModelViewer)
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/CameraControllerTests.cpp)
         target_sources(SweetDreamUnitTests PRIVATE
             Samples/ModelViewer/CameraController.cpp
-            Tests/CameraControllerTests.cpp
         )
+        source_group("Samples\\ModelViewer" FILES Samples/ModelViewer/CameraController.cpp)
         target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
     endif()
     if(SD_BUILD_MEDIA)
-        target_sources(SweetDreamUnitTests PRIVATE
-            Tests/AudioTests.cpp
-        )
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp)
     endif()
+    target_sources(SweetDreamUnitTests PRIVATE ${SWEETDREAM_TEST_SOURCES})
+    source_group(
+        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Tests"
+        FILES ${SWEETDREAM_TEST_SOURCES}
+    )
     if(WIN32 AND TARGET SDL3::SDL3)
         add_custom_command(TARGET SweetDreamUnitTests POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -430,7 +462,6 @@ if(SD_BUILD_TESTS)
         )
     endif()
     target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest)
-    set_target_properties(SweetDreamUnitTests PROPERTIES FOLDER Tests)
     add_test(NAME SweetDream.UnitTests COMMAND SweetDreamUnitTests
         WORKING_DIRECTORY "$<TARGET_FILE_DIR:SweetDreamUnitTests>")
 endif()

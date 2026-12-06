@@ -30,16 +30,16 @@ namespace
 {
 
 constexpr uint32_t VertexSpirv[] =
-#include "PbrForwardVert.inc"
+#include "Generated/PbrForwardVert.inc"
     ;
 constexpr uint32_t FragmentSpirv[] =
-#include "PbrForwardFrag.inc"
+#include "Generated/PbrForwardFrag.inc"
     ;
 constexpr uint32_t DisplayVertexSpirv[] =
-#include "DisplayEncodeVert.inc"
+#include "Generated/DisplayEncodeVert.inc"
     ;
 constexpr uint32_t DisplayFragmentSpirv[] =
-#include "DisplayEncodeFrag.inc"
+#include "Generated/DisplayEncodeFrag.inc"
     ;
 
 constexpr auto ViewStages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;

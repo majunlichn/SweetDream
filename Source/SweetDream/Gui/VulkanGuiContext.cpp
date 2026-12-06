@@ -24,7 +24,7 @@ namespace
 {
 
 constexpr uint32_t ImGuiLinearOutputSpirv[] =
-#include "ImGuiLinearOutput.inc"
+#include "Generated/SweetDream/Gui/ImGuiLinearOutput.inc"
     ;
 
 void CheckVkResult(VkResult err)
