@@ -406,6 +406,7 @@ if(SD_BUILD_TESTS)
     enable_testing()
     find_package(GTest CONFIG REQUIRED)
     add_executable(SweetDreamUnitTests
+        Tests/TestMain.cpp
         Tests/SceneTests.cpp
     )
     if(TARGET ModelViewer)
@@ -428,7 +429,7 @@ if(SD_BUILD_TESTS)
             COMMENT "Copying SweetDreamUnitTests shared runtimes"
         )
     endif()
-    target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest_main)
+    target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest)
     set_target_properties(SweetDreamUnitTests PROPERTIES FOLDER Tests)
     add_test(NAME SweetDream.UnitTests COMMAND SweetDreamUnitTests
         WORKING_DIRECTORY "$<TARGET_FILE_DIR:SweetDreamUnitTests>")

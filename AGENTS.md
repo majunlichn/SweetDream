@@ -66,6 +66,8 @@ See [README.md](README.md) for project goals, features, and build requirements.
 ## Test conventions
 
 - Keep unit tests in `Tests/`, built into `SweetDreamUnitTests`; do not add another entry point.
+  `Tests/TestMain.cpp` owns `main` and the global `TestEnvironment`; put process-wide setup,
+  such as logging, there.
 - Add a test only when it guards behavior that matters in practice and could realistically
   break, such as a failure leaving state unchanged. Do not test for the sake of testing: skip
   trivial forwarding, assertions that merely repeat the implementation, and cases that add
