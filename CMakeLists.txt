@@ -17,6 +17,7 @@ file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}" SD_VULKAN_SDK_ROOT)
 
 option(SD_BUILD_SAMPLES "Build SweetDream samples" ON)
 option(SD_BUILD_GUI "Build SweetDream GUI support using SDL3" ON)
+option(SD_BUILD_MEDIA "Build SweetDream media support using SDL3" ON)
 option(SD_BUILD_TESTS "Build SweetDream unit tests" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -248,10 +249,26 @@ if(SD_BUILD_GUI)
     endif()
 endif()
 
-if(SD_BUILD_GUI)
+# Platform owns the SDL3 lifecycle shared by Gui and Media.
+if(SD_BUILD_GUI OR SD_BUILD_MEDIA)
     include(cmake/sdFindSDL3.cmake)
     sd_find_sdl3()
 
+    set(SWEETDREAM_PLATFORM_SOURCES
+        Source/SweetDream/Platform/EventHandler.h
+        Source/SweetDream/Platform/EventHandler.cpp
+        Source/SweetDream/Platform/Application.h
+        Source/SweetDream/Platform/Application.cpp
+    )
+    target_sources(SweetDream PRIVATE ${SWEETDREAM_PLATFORM_SOURCES})
+    source_group(
+        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
+        FILES ${SWEETDREAM_PLATFORM_SOURCES}
+    )
+    target_link_libraries(SweetDream PUBLIC SDL3::SDL3)
+endif()
+
+if(SD_BUILD_GUI)
     source_group(
         TREE "${SD_PROJECT_ROOT}/ThirdParty/imgui"
         FILES ${IMGUI_SOURCES}
@@ -285,12 +302,6 @@ if(SD_BUILD_GUI)
     target_link_libraries(implot PUBLIC imgui::imgui)
     set_target_properties(implot PROPERTIES FOLDER ThirdParty)
 
-    set(SWEETDREAM_PLATFORM_SOURCES
-        Source/SweetDream/Platform/EventHandler.h
-        Source/SweetDream/Platform/EventHandler.cpp
-        Source/SweetDream/Platform/Application.h
-        Source/SweetDream/Platform/Application.cpp
-    )
     set(SWEETDREAM_GUI_SOURCES
         Source/SweetDream/Gui/ImGuiConfig.h
         Source/SweetDream/Gui/Window.h
@@ -312,23 +323,36 @@ if(SD_BUILD_GUI)
         VERBATIM
     )
     target_sources(SweetDream PRIVATE
-        ${SWEETDREAM_PLATFORM_SOURCES}
         ${SWEETDREAM_GUI_SOURCES}
         "${IMGUI_LINEAR_OUTPUT_SPIRV}"
     )
     source_group(
         TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
-        FILES
-            ${SWEETDREAM_PLATFORM_SOURCES}
-            ${SWEETDREAM_GUI_SOURCES}
+        FILES ${SWEETDREAM_GUI_SOURCES}
     )
 
     target_link_libraries(SweetDream
-        PUBLIC SDL3::SDL3
         PUBLIC imgui::imgui
         PUBLIC implot::implot
     )
     target_compile_definitions(SweetDream PUBLIC SD_BUILD_GUI=1)
+endif()
+
+if(SD_BUILD_MEDIA)
+    set(SWEETDREAM_MEDIA_SOURCES
+        Source/SweetDream/Media/AudioSubsystem.h
+        Source/SweetDream/Media/AudioSubsystem.cpp
+        Source/SweetDream/Media/AudioBuffer.h
+        Source/SweetDream/Media/AudioBuffer.cpp
+        Source/SweetDream/Media/AudioStream.h
+        Source/SweetDream/Media/AudioStream.cpp
+    )
+    target_sources(SweetDream PRIVATE ${SWEETDREAM_MEDIA_SOURCES})
+    source_group(
+        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
+        FILES ${SWEETDREAM_MEDIA_SOURCES}
+    )
+    target_compile_definitions(SweetDream PUBLIC SD_BUILD_MEDIA=1)
 endif()
 
 if(WIN32)
@@ -390,6 +414,19 @@ if(SD_BUILD_TESTS)
             Tests/CameraControllerTests.cpp
         )
         target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
+    endif()
+    if(SD_BUILD_MEDIA)
+        target_sources(SweetDreamUnitTests PRIVATE
+            Tests/AudioTests.cpp
+        )
+    endif()
+    if(WIN32 AND TARGET SDL3::SDL3)
+        add_custom_command(TARGET SweetDreamUnitTests POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:SDL3::SDL3>"
+                "$<TARGET_FILE_DIR:SweetDreamUnitTests>"
+            COMMENT "Copying SweetDreamUnitTests shared runtimes"
+        )
     endif()
     target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest_main)
     set_target_properties(SweetDreamUnitTests PROPERTIES FOLDER Tests)

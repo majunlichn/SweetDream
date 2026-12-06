@@ -12,6 +12,7 @@ See [README.md](README.md) for project goals, features, and build requirements.
   - `Shader/`: GLSL compilation and SPIR-V tools.
   - `Platform/`: application lifecycle and event dispatch.
   - `Gui/`: windows and UI integration, connecting platform and GPU code.
+  - `Media/`: audio, video, and capture devices on SDL3; keep independent of Gui.
   - Keep public `Foo.h` and optional `Foo.cpp` together.
   - The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
 - `Samples/`: applications demonstrating framework features; keep sample-specific logic here.
@@ -22,7 +23,8 @@ See [README.md](README.md) for project goals, features, and build requirements.
 - Register files explicitly in the corresponding source lists or targets in
   [CMakeLists.txt](CMakeLists.txt) and sample CMake files. Do not use source globbing; unlisted
   files are not built.
-- Keep Platform/Gui sources and dependencies conditional on `SD_BUILD_GUI`, and samples
+- Keep Gui sources and Dear ImGui/ImPlot conditional on `SD_BUILD_GUI`, Media sources on
+  `SD_BUILD_MEDIA`, and Platform and SDL3 on either option being enabled. Keep samples
   conditional on both `SD_BUILD_GUI` and `SD_BUILD_SAMPLES`.
 
 ## C++ style

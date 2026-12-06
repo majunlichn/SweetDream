@@ -25,6 +25,8 @@ A C++20 application development framework, exposed as the CMake target
   PBR materials, textures, cameras, lights, and static scene import via Assimp.
 - **Platform**: SDL3 application lifecycle, event dispatch, and frame processing.
 - **Gui**: windows, Vulkan presentation, and Dear ImGui/ImPlot integration.
+- **Media**: SDL3 audio device listing, WAV loading, and streams for playback, recording,
+  and format conversion.
 
 Modules live under [Source/SweetDream](Source/SweetDream) and belong to one static library.
 The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
@@ -36,7 +38,8 @@ Use `sd::SceneImporter::Import(path)` to load a static model into an editable CP
 - Requires CMake 3.25+, a C++20 compiler, and the dependencies in [vcpkg.json](vcpkg.json).
 - Install the Vulkan SDK, including `glslc`, shaderc, and SPIRV-Tools; set `VULKAN_SDK`.
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
-- GUI support requires SDL3 3.4.22 or newer and the Dear ImGui/ImPlot submodules.
+- GUI and media support require SDL3 3.4.22 or newer; GUI support also requires the
+  Dear ImGui/ImPlot submodules.
 
 Command examples use Bash syntax.
 
@@ -54,7 +57,9 @@ For a **single-config** generator (Ninja or Unix Makefiles), configure with
 Use the same configuration throughout.
 
 - `SD_BUILD_GUI` defaults to `ON`; missing Dear ImGui or ImPlot submodules disable it
-  with a warning. Set `-DSD_BUILD_GUI=OFF` to build without Platform, Gui, or SDL3.
+  with a warning. Set `-DSD_BUILD_GUI=OFF` to build without Gui, Dear ImGui, or ImPlot.
+- `SD_BUILD_MEDIA` defaults to `ON` and does not require GUI support. Platform and SDL3 are
+  built when either GUI or media support is enabled.
 - `SD_BUILD_SAMPLES` defaults to `ON`; samples require GUI support.
 - `SD_BUILD_TESTS` defaults to `OFF`. Set it to `ON` to build `SweetDreamUnitTests`.
   After a Debug build, run `ctest --test-dir build -C Debug --output-on-failure`.
