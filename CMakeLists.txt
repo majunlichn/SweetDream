@@ -365,6 +365,18 @@ if(SD_BUILD_MEDIA)
         Source/SweetDream/Media/AudioBuffer.cpp
         Source/SweetDream/Media/AudioStream.h
         Source/SweetDream/Media/AudioStream.cpp
+        Source/SweetDream/Media/AudioMixer.h
+        Source/SweetDream/Media/AudioMixer.cpp
+        Source/SweetDream/Media/AudioData.h
+        Source/SweetDream/Media/AudioData.cpp
+        Source/SweetDream/Media/AudioTrack.h
+        Source/SweetDream/Media/AudioTrack.cpp
+        Source/SweetDream/Media/AudioGroup.h
+        Source/SweetDream/Media/AudioGroup.cpp
+        Source/SweetDream/Media/AudioDecoder.h
+        Source/SweetDream/Media/AudioDecoder.cpp
+        Source/SweetDream/Media/AudioMetadata.h
+        Source/SweetDream/Media/AudioMetadata.cpp
         Source/SweetDream/Media/CameraSubsystem.h
         Source/SweetDream/Media/CameraSubsystem.cpp
         Source/SweetDream/Media/CameraDevice.h

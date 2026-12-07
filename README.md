@@ -25,8 +25,9 @@ A C++20 application development framework, exposed as the CMake target
   PBR materials, textures, cameras, lights, and static scene import via Assimp.
 - **Platform**: SDL3 application lifecycle, event dispatch, and frame processing.
 - **Gui**: windows, Vulkan presentation, and Dear ImGui/ImPlot integration.
-- **Media**: SDL3 audio device listing, WAV loading, and streams for playback, recording,
-  and format conversion; camera device listing and frame capture.
+- **Media**: SDL3 audio device listing, streams for playback, recording, and format
+  conversion; SDL3_mixer audio file decoding and mixing with tracks, groups, and
+  spatialization; camera device listing and frame capture.
 
 Modules live under [Source/SweetDream](Source/SweetDream) and belong to one static library.
 The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
