@@ -39,7 +39,7 @@ Use `sd::SceneImporter::Import(path)` to load a static model into an editable CP
 - Install the Vulkan SDK, including `glslc`, shaderc, and SPIRV-Tools; set `VULKAN_SDK`.
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
 - GUI and media support require SDL3 3.4.22 or newer; GUI support also requires the
-  Dear ImGui/ImPlot submodules.
+  Dear ImGui/ImPlot submodules, and media support SDL3_mixer 3.2.6 or newer.
 
 Command examples use Bash syntax.
 
@@ -59,7 +59,7 @@ Use the same configuration throughout.
 - `SD_BUILD_GUI` defaults to `ON`; missing Dear ImGui or ImPlot submodules disable it
   with a warning. Set `-DSD_BUILD_GUI=OFF` to build without Gui, Dear ImGui, or ImPlot.
 - `SD_BUILD_MEDIA` defaults to `ON` and does not require GUI support. Platform and SDL3 are
-  built when either GUI or media support is enabled.
+  built when either GUI or media support is enabled; SDL3_mixer only with media support.
 - `SD_BUILD_SAMPLES` defaults to `ON`; samples require GUI support.
 - `SD_BUILD_TESTS` defaults to `OFF`. Set it to `ON` to build `SweetDreamUnitTests`.
   After a Debug build, run `ctest --test-dir build -C Debug --output-on-failure`.
@@ -75,6 +75,21 @@ To use an existing SDL3 installation instead, set `-DSDL3_DIR=/path/to/sdl3/cmak
 to the directory containing `SDL3Config.cmake` for SDL3 3.4.22 or newer. An invalid
 override stops configuration. To clear a cached override and return to the default,
 reconfigure with `cmake -S . -B build -U SDL3_DIR`.
+
+### SDL3_mixer
+
+Media support provides SDL3_mixer 3.2.6 the same way: a verified prebuilt development
+archive on Windows with MSVC, and a source build against the SDL3 above elsewhere. The
+source build needs Git: it clones SDL3_mixer and the codec submodules it uses, without
+history, and builds them into SDL3_mixer. Both provide the same decoders: WAV, AIFF, VOC,
+AU, FLAC, MP3, Ogg Vorbis, Opus, WavPack, MOD, and game music formats. On Windows,
+SDL3_mixer loads some of these codecs on demand from DLLs that must sit beside the
+executable; call `sd_copy_sdl3_mixer_runtimes(<target>)` to copy them there.
+
+To use an existing installation instead, set
+`-DSDL3_mixer_DIR=/path/to/sdl3_mixer/cmake` to the directory containing
+`SDL3_mixerConfig.cmake` for SDL3_mixer 3.2.6 or newer. It must be compatible with the
+SDL3 in use. Clear a cached override with `cmake -S . -B build -U SDL3_mixer_DIR`.
 
 ## Samples
 

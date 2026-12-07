@@ -17,15 +17,15 @@ See [README.md](README.md) for project goals, features, and build requirements.
   - The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
 - `Samples/`: applications demonstrating framework features; keep sample-specific logic here.
 - `Tests/`: focused framework tests, enabled by `SD_BUILD_TESTS`.
-- `cmake/`: build support, including SDL3 discovery.
+- `cmake/`: build support, including SDL3 and SDL3_mixer discovery.
 - `ThirdParty/`: submodules and dependency build helpers. Declare other dependencies in
   [vcpkg.json](vcpkg.json); avoid unrelated changes to vendored code.
 - Register files explicitly in the corresponding source lists or targets in
   [CMakeLists.txt](CMakeLists.txt) and sample CMake files. Do not use source globbing; unlisted
   files are not built.
-- Keep Gui sources and Dear ImGui/ImPlot conditional on `SD_BUILD_GUI`, Media sources on
-  `SD_BUILD_MEDIA`, and Platform and SDL3 on either option being enabled. Keep samples
-  conditional on both `SD_BUILD_GUI` and `SD_BUILD_SAMPLES`.
+- Keep Gui sources and Dear ImGui/ImPlot conditional on `SD_BUILD_GUI`, Media sources and
+  SDL3_mixer on `SD_BUILD_MEDIA`, and Platform and SDL3 on either option being enabled. Keep
+  samples conditional on both `SD_BUILD_GUI` and `SD_BUILD_SAMPLES`.
 
 ## C++ style
 

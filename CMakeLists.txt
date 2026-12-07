@@ -17,7 +17,7 @@ file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}" SD_VULKAN_SDK_ROOT)
 
 option(SD_BUILD_SAMPLES "Build SweetDream samples" ON)
 option(SD_BUILD_GUI "Build SweetDream GUI support using SDL3" ON)
-option(SD_BUILD_MEDIA "Build SweetDream media support using SDL3" ON)
+option(SD_BUILD_MEDIA "Build SweetDream media support using SDL3 and SDL3_mixer" ON)
 option(SD_BUILD_TESTS "Build SweetDream unit tests" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -355,6 +355,9 @@ if(SD_BUILD_GUI)
 endif()
 
 if(SD_BUILD_MEDIA)
+    include(cmake/sdFindSDL3_mixer.cmake)
+    sd_find_sdl3_mixer()
+
     set(SWEETDREAM_MEDIA_SOURCES
         Source/SweetDream/Media/AudioSubsystem.h
         Source/SweetDream/Media/AudioSubsystem.cpp
@@ -372,6 +375,7 @@ if(SD_BUILD_MEDIA)
         TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
         FILES ${SWEETDREAM_MEDIA_SOURCES}
     )
+    target_link_libraries(SweetDream PUBLIC SDL3_mixer::SDL3_mixer)
     target_compile_definitions(SweetDream PUBLIC SD_BUILD_MEDIA=1)
 endif()
 
@@ -464,6 +468,9 @@ if(SD_BUILD_TESTS)
                 "$<TARGET_FILE_DIR:SweetDreamUnitTests>"
             COMMENT "Copying SweetDreamUnitTests shared runtimes"
         )
+    endif()
+    if(SD_BUILD_MEDIA)
+        sd_copy_sdl3_mixer_runtimes(SweetDreamUnitTests)
     endif()
     target_link_libraries(SweetDreamUnitTests PRIVATE SweetDream::SweetDream GTest::gtest)
     add_test(NAME SweetDream.UnitTests COMMAND SweetDreamUnitTests
