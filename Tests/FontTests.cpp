@@ -109,7 +109,7 @@ TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
     // Without languages, the English monospace font.
     {
         ImFontAtlas atlas;
-        ImFont* font = sd::AddFonts(&atlas, {}, Monospaced);
+        ImFont* font = sd::AddFonts(&atlas, {}, {.spacing = Monospaced});
         ASSERT_NE(font, nullptr);
         ImFontBaked* baked = font->GetFontBaked(FontSize);
         EXPECT_EQ(baked->GetCharAdvance('i'), baked->GetCharAdvance('W'));
@@ -124,7 +124,8 @@ TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
         if (sd::FindFont(Chinese, Monospaced, Regular, dualWidthFont))
         {
             ImFontAtlas atlas;
-            ImFont* font = sd::AddFonts(&atlas, Chinese, Monospaced, Regular, 0.0f, dualWidthFont);
+            ImFont* font = sd::AddFonts(
+                &atlas, Chinese, {.spacing = Monospaced, .candidates = {dualWidthFont}});
             ASSERT_NE(font, nullptr);
             ImFontBaked* baked = font->GetFontBaked(FontSize);
             const float columnAdvance = baked->GetCharAdvance('W');
@@ -148,7 +149,7 @@ TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
         }
 
         ImFontAtlas atlas;
-        ImFont* font = sd::AddFonts(&atlas, languages, Monospaced);
+        ImFont* font = sd::AddFonts(&atlas, languages, {.spacing = Monospaced});
         ASSERT_NE(font, nullptr);
         EXPECT_EQ(atlas.Fonts.Size, 1);
         ImFontBaked* baked = font->GetFontBaked(FontSize);

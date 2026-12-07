@@ -275,15 +275,13 @@ protected:
         ImFontAtlas* fontAtlas = m_gui.GetIO().Fonts;
         sd::AddFonts(fontAtlas, FontLanguages);
         m_viewerFonts.monospace =
-            sd::AddFonts(fontAtlas, FontLanguages, sd::FontSpacing::Monospaced);
+            sd::AddFonts(fontAtlas, FontLanguages, {.spacing = sd::FontSpacing::Monospaced});
         // One language keeps the memory of the styles shown in the font viewer small.
-        constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
         constexpr sd::FontLanguage Chinese = sd::FontLanguage::SimplifiedChinese;
-        m_viewerFonts.bold = sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::Bold);
-        m_viewerFonts.italic =
-            sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::Italic);
+        m_viewerFonts.bold = sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::Bold});
+        m_viewerFonts.italic = sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::Italic});
         m_viewerFonts.boldItalic =
-            sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::BoldItalic);
+            sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::BoldItalic});
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
         SD_LOG(info, "Press F3 to show/hide the font viewer");

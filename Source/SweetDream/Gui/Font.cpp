@@ -1073,14 +1073,16 @@ std::optional<FontFace> FindFont(
 }
 
 ImFont* AddFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontSpacing spacing,
-    FontStyle style, float sizePixels, rad::Span<const FontCandidate> candidates,
-    rad::Span<const rad::FilePath> directories)
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
 {
     assert(atlas != nullptr);
-    return (spacing == FontSpacing::Monospaced)
-               ? AddMonospaceFonts(atlas, languages, style, sizePixels, candidates, directories)
-               : AddProportionalFonts(atlas, languages, style, sizePixels, candidates, directories);
+    return (options.spacing == FontSpacing::Monospaced)
+               ? AddMonospaceFonts(
+                     atlas, languages, options.style, options.sizePixels, options.candidates,
+                     options.directories)
+               : AddProportionalFonts(
+                     atlas, languages, options.style, options.sizePixels, options.candidates,
+                     options.directories);
 }
 
 ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)

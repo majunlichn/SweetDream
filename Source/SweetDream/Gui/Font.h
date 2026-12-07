@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace sd
 {
@@ -86,12 +87,29 @@ struct FontCandidate
     FontStyle style = FontStyle::Regular, rad::Span<const FontCandidate> candidates = {},
     rad::Span<const rad::FilePath> directories = {});
 
-// Adds one font of the style covering English and the given languages to the atlas and
-// returns it, or nullptr with the atlas unchanged if no font could be added. List languages by priority:
-// Chinese, Japanese, and Korean share Han characters, so the first language decides which
-// regional glyph shapes are used and later ones only fill in what is still missing. A
-// language without a usable font is logged and skipped. sizePixels of 0 keeps the Dear ImGui
-// default size. Fonts are found as by FindFont.
+// How AddFonts chooses the fonts for its languages.
+struct FontOptions
+{
+    FontSpacing spacing = FontSpacing::Proportional;
+    FontStyle style = FontStyle::Regular;
+    // Size passed to the atlas; 0 keeps the Dear ImGui default size.
+    float sizePixels = 0.0f;
+    // Fonts and directories preferred over the system's, as for FindFont.
+    std::vector<FontCandidate> candidates;
+    std::vector<rad::FilePath> directories;
+}; // struct FontOptions
+
+// Adds one font covering English and the given languages to the atlas and returns it, or
+// nullptr with the atlas unchanged if no font could be added:
+//
+//     ImFont* font = sd::AddFonts(atlas, {SimplifiedChinese, Japanese});
+//     ImFont* bold = sd::AddFonts(atlas, {SimplifiedChinese, Japanese}, {.style = Bold});
+//     ImFont* code = sd::AddFonts(atlas, {}, {.spacing = Monospaced});
+//
+// List languages by priority: Chinese, Japanese, and Korean share Han characters, so the
+// first language decides which regional glyph shapes are used and later ones only fill in
+// what is still missing. A language without a usable font is logged and skipped. Fonts are
+// found as by FindFont.
 // - Proportional: merges the fonts of the languages into the English font.
 // - Monospaced: columns only stay aligned within one design, so a monospace font of the
 //   first language also provides the Latin characters; otherwise the English monospace font
@@ -107,9 +125,7 @@ struct FontCandidate
 // with earlier fonts.
 ImFont* AddFonts(
     ImFontAtlas* atlas, rad::Span<const FontLanguage> languages = {},
-    FontSpacing spacing = FontSpacing::Proportional, FontStyle style = FontStyle::Regular,
-    float sizePixels = 0.0f, rad::Span<const FontCandidate> candidates = {},
-    rad::Span<const rad::FilePath> directories = {});
+    const FontOptions& options = {});
 
 // Adds one font made of exactly the given faces, for combinations AddFonts does not choose,
 // such as a specific pairing or an icon font. FindFont returns nullopt for a font that is
