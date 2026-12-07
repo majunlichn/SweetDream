@@ -320,6 +320,8 @@ if(SD_BUILD_GUI)
         Source/SweetDream/Gui/VulkanWindow.cpp
         Source/SweetDream/Gui/VulkanGuiContext.h
         Source/SweetDream/Gui/VulkanGuiContext.cpp
+        Source/SweetDream/Gui/Font.h
+        Source/SweetDream/Gui/Font.cpp
         Source/SweetDream/Gui/ImGuiLinearOutput.frag
     )
     set(IMGUI_LINEAR_OUTPUT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream/Gui/ImGuiLinearOutput.frag")
@@ -464,6 +466,9 @@ if(SD_BUILD_TESTS)
         )
         source_group("Samples\\ModelViewer" FILES Samples/ModelViewer/CameraController.cpp)
         target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
+    endif()
+    if(SD_BUILD_GUI)
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/FontTests.cpp)
     endif()
     if(SD_BUILD_MEDIA)
         list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp Tests/CameraTests.cpp)

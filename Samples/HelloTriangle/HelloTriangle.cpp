@@ -11,6 +11,7 @@
 #include <SweetDream/GPU/Vulkan/VulkanSwapchain.h>
 #include <SweetDream/GPU/Vulkan/VulkanUploader.h>
 #include <SweetDream/Core/IO/Logging.h>
+#include <SweetDream/Gui/Font.h>
 #include <SweetDream/Gui/VulkanGuiContext.h>
 #include <SweetDream/Platform/Application.h>
 #include <SweetDream/Shader/GLSLCompiler.h>
@@ -131,6 +132,37 @@ void main()
 
 } // namespace
 
+// Shows the system fonts side by side: mixed-language text in the UI font, and the same in
+// the monospace font, where each ruler digit marks one column.
+void DrawFontViewer(bool* open, ImFont* monospaceFont)
+{
+    if (!ImGui::Begin("Font Viewer", open, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::SeparatorText("UI font");
+    ImGui::TextUnformatted("The quick brown fox jumps over the lazy dog. 0123456789");
+    ImGui::TextUnformatted("简体中文：敏捷的棕色狐狸跳过了懒狗。");
+    ImGui::TextUnformatted("繁體中文：敏捷的棕色狐狸跳過了懶狗。");
+    ImGui::TextUnformatted("日本語：素早い茶色の狐はのろまな犬を飛び越える。");
+    ImGui::TextUnformatted("한국어: 빠른 갈색 여우가 게으른 개를 뛰어넘는다.");
+    ImGui::TextUnformatted("Mixed 混排 Text：文件 File.cpp 第 42 行，日本語 OK，한국어 OK");
+
+    ImGui::SeparatorText("Monospace font");
+    ImGui::PushFont(monospaceFont, 0.0f);
+    ImGui::TextUnformatted("|0123456789012345678901234567|");
+    ImGui::TextUnformatted("|int main() { return 0; }    |");
+    ImGui::TextUnformatted("|中文注释占用两列宽度对齐测试|");
+    ImGui::TextUnformatted("|name  = \"狐狸\";  // 棕色   |");
+    ImGui::TextUnformatted("|日本語のコメントとカタカナ  |");
+    ImGui::TextUnformatted("|한국어 주석 정렬 테스트     |");
+    ImGui::PopFont();
+
+    ImGui::End();
+}
+
 class HelloTriangle final : public sd::Application
 {
 protected:
@@ -212,8 +244,20 @@ protected:
         {
             throw std::runtime_error("Failed to initialize VulkanGuiContext");
         }
+        // The first font added becomes the default; Dear ImGui keeps its embedded font if
+        // the system has none.
+        constexpr sd::FontLanguage FontLanguages[] = {
+            sd::FontLanguage::SimplifiedChinese,
+            sd::FontLanguage::TraditionalChinese,
+            sd::FontLanguage::Japanese,
+            sd::FontLanguage::Korean,
+        };
+        ImFontAtlas* fontAtlas = m_gui.GetIO().Fonts;
+        sd::AddFonts(fontAtlas, FontLanguages);
+        m_monospaceFont = sd::AddFonts(fontAtlas, FontLanguages, sd::FontSpacing::Monospaced);
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
+        SD_LOG(info, "Press F3 to show/hide the font viewer");
         // Wake the event loop so the triangle keeps rotating without input.
         SetEventWaitTimeout(1);
         return true;
@@ -233,6 +277,10 @@ protected:
             if (event.key.key == SDLK_F2)
             {
                 m_showPlotDemoWindow = !m_showPlotDemoWindow;
+            }
+            if (event.key.key == SDLK_F3)
+            {
+                m_showFontViewer = !m_showFontViewer;
             }
         }
 
@@ -302,6 +350,10 @@ protected:
         if (m_showPlotDemoWindow)
         {
             ImPlot::ShowDemoWindow(&m_showPlotDemoWindow);
+        }
+        if (m_showFontViewer)
+        {
+            DrawFontViewer(&m_showFontViewer, m_monospaceFont);
         }
 
         commandBuffer->Reset();
@@ -596,6 +648,9 @@ private:
     sd::VulkanGuiContext m_gui;
     bool m_showDemoWindow = false;
     bool m_showPlotDemoWindow = false;
+    bool m_showFontViewer = false;
+    // Owned by the font atlas of m_gui.
+    ImFont* m_monospaceFont = nullptr;
 }; // class HelloTriangle
 
 #if defined(SDL_MAIN_USE_CALLBACKS)
