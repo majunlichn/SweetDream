@@ -132,9 +132,18 @@ void main()
 
 } // namespace
 
-// Shows the system fonts side by side: mixed-language text in the UI font, and the same in
-// the monospace font, where each ruler digit marks one column.
-void DrawFontViewer(bool* open, ImFont* monospaceFont)
+// Fonts beside the default one; owned by the font atlas, and null where none was found.
+struct ViewerFonts
+{
+    ImFont* bold = nullptr;
+    ImFont* italic = nullptr;
+    ImFont* boldItalic = nullptr;
+    ImFont* monospace = nullptr;
+}; // struct ViewerFonts
+
+// Shows the system fonts side by side: mixed-language text in the UI font and its styles,
+// and in the monospace font, where each ruler digit marks one column.
+void DrawFontViewer(bool* open, const ViewerFonts& fonts)
 {
     if (!ImGui::Begin("Font Viewer", open, ImGuiWindowFlags_AlwaysAutoResize))
     {
@@ -150,8 +159,19 @@ void DrawFontViewer(bool* open, ImFont* monospaceFont)
     ImGui::TextUnformatted("한국어: 빠른 갈색 여우가 게으른 개를 뛰어넘는다.");
     ImGui::TextUnformatted("Mixed 混排 Text：文件 File.cpp 第 42 行，日本語 OK，한국어 OK");
 
+    ImGui::SeparatorText("Styles");
+    ImGui::PushFont(fonts.bold, 0.0f);
+    ImGui::TextUnformatted("Bold: The quick brown fox 敏捷的棕色狐狸");
+    ImGui::PopFont();
+    ImGui::PushFont(fonts.italic, 0.0f);
+    ImGui::TextUnformatted("Italic: The quick brown fox 敏捷的棕色狐狸");
+    ImGui::PopFont();
+    ImGui::PushFont(fonts.boldItalic, 0.0f);
+    ImGui::TextUnformatted("Bold italic: The quick brown fox 敏捷的棕色狐狸");
+    ImGui::PopFont();
+
     ImGui::SeparatorText("Monospace font");
-    ImGui::PushFont(monospaceFont, 0.0f);
+    ImGui::PushFont(fonts.monospace, 0.0f);
     ImGui::TextUnformatted("|0123456789012345678901234567|");
     ImGui::TextUnformatted("|int main() { return 0; }    |");
     ImGui::TextUnformatted("|中文注释占用两列宽度对齐测试|");
@@ -254,7 +274,16 @@ protected:
         };
         ImFontAtlas* fontAtlas = m_gui.GetIO().Fonts;
         sd::AddFonts(fontAtlas, FontLanguages);
-        m_monospaceFont = sd::AddFonts(fontAtlas, FontLanguages, sd::FontSpacing::Monospaced);
+        m_viewerFonts.monospace =
+            sd::AddFonts(fontAtlas, FontLanguages, sd::FontSpacing::Monospaced);
+        // One language keeps the memory of the styles shown in the font viewer small.
+        constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
+        constexpr sd::FontLanguage Chinese = sd::FontLanguage::SimplifiedChinese;
+        m_viewerFonts.bold = sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::Bold);
+        m_viewerFonts.italic =
+            sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::Italic);
+        m_viewerFonts.boldItalic =
+            sd::AddFonts(fontAtlas, Chinese, Proportional, sd::FontStyle::BoldItalic);
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
         SD_LOG(info, "Press F3 to show/hide the font viewer");
@@ -353,7 +382,7 @@ protected:
         }
         if (m_showFontViewer)
         {
-            DrawFontViewer(&m_showFontViewer, m_monospaceFont);
+            DrawFontViewer(&m_showFontViewer, m_viewerFonts);
         }
 
         commandBuffer->Reset();
@@ -649,8 +678,7 @@ private:
     bool m_showDemoWindow = false;
     bool m_showPlotDemoWindow = false;
     bool m_showFontViewer = false;
-    // Owned by the font atlas of m_gui.
-    ImFont* m_monospaceFont = nullptr;
+    ViewerFonts m_viewerFonts;
 }; // class HelloTriangle
 
 #if defined(SDL_MAIN_USE_CALLBACKS)

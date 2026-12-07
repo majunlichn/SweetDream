@@ -30,6 +30,17 @@ enum class FontSpacing
     Monospaced,
 }; // enum class FontSpacing
 
+// The weight and slant of a font. Only faces that fonts actually have are used, as nothing
+// is emboldened or slanted artificially. Chinese, Japanese, and Korean fonts have no italic
+// faces, so Italic and BoldItalic give those languages their regular and bold faces.
+enum class FontStyle
+{
+    Regular,
+    Bold,
+    Italic,
+    BoldItalic,
+}; // enum class FontStyle
+
 // Identifies one face of a font file; faceIndex selects it within a collection (.ttc). This
 // only names where the face is: it holds no font data, and the file is read when the face
 // is added to an atlas.
@@ -44,19 +55,21 @@ struct FontCandidate
 {
     // A file name, or an absolute path to look nowhere else.
     rad::FilePath fileName;
-    // Selects the face within a collection (.ttc); empty selects the first face.
+    // Selects the face within a collection (.ttc); empty selects the first face of the
+    // requested style.
     std::string postScriptName;
 }; // struct FontCandidate
 
-// Finds an installed font for the language, or nullopt if there is none in a format Dear
-// ImGui can load.
+// Finds an installed font of the style for the language, or nullopt if there is none in a
+// format Dear ImGui can load. A style is not replaced by another one: where the preferred
+// font has no such face, a later font that does is used.
 // - Proportional: the UI font of the platform's design guidelines, falling back to other
 //   fonts commonly installed with the system:
 //   - Windows: Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic.
 //   - macOS: San Francisco, PingFang, Hiragino Sans, Apple SD Gothic Neo.
 //   - Linux: Noto Sans, Noto Sans CJK (Source Han Sans).
-// - Monospaced, English: Cascadia Mono or Consolas, SF Mono or Menlo, Noto Sans Mono or
-//   DejaVu Sans Mono.
+// - Monospaced, English: Consolas, Menlo, or DejaVu Sans Mono, which have every style, so
+//   that all styles share one column width; then Cascadia Mono, SF Mono, Noto Sans Mono.
 // - Monospaced, other languages: a font whose full-width characters are measured to take
 //   exactly two columns of its own Latin characters. These are open-source fonts that may
 //   be installed, such as Sarasa Mono, Noto Sans Mono CJK, and WenQuanYi Mono; systems
@@ -64,17 +77,17 @@ struct FontCandidate
 //
 // Fonts shipped with the application, or otherwise preferred over the system's, take part
 // through the last two parameters:
-// - candidates are tried in order before the fonts above. A candidate is used for a language
-//   only if it has that language's characters and, for monospace, passes the same
-//   measurement, so one list can serve several languages.
+// - candidates are tried in order before the fonts above. A candidate is used only if it is
+//   of the style, has the language's characters and, for monospace, passes the same
+//   measurement, so one list can serve several languages and styles.
 // - directories are searched, with their subdirectories, before the system font directories.
 [[nodiscard]] std::optional<FontFace> FindFont(
     FontLanguage language = FontLanguage::English, FontSpacing spacing = FontSpacing::Proportional,
-    rad::Span<const FontCandidate> candidates = {},
+    FontStyle style = FontStyle::Regular, rad::Span<const FontCandidate> candidates = {},
     rad::Span<const rad::FilePath> directories = {});
 
-// Adds one font covering English and the given languages to the atlas and returns it, or
-// nullptr with the atlas unchanged if no font could be added. List languages by priority:
+// Adds one font of the style covering English and the given languages to the atlas and
+// returns it, or nullptr with the atlas unchanged if no font could be added. List languages by priority:
 // Chinese, Japanese, and Korean share Han characters, so the first language decides which
 // regional glyph shapes are used and later ones only fill in what is still missing. A
 // language without a usable font is logged and skipped. sizePixels of 0 keeps the Dear ImGui
@@ -94,8 +107,8 @@ struct FontCandidate
 // with earlier fonts.
 ImFont* AddFonts(
     ImFontAtlas* atlas, rad::Span<const FontLanguage> languages = {},
-    FontSpacing spacing = FontSpacing::Proportional, float sizePixels = 0.0f,
-    rad::Span<const FontCandidate> candidates = {},
+    FontSpacing spacing = FontSpacing::Proportional, FontStyle style = FontStyle::Regular,
+    float sizePixels = 0.0f, rad::Span<const FontCandidate> candidates = {},
     rad::Span<const rad::FilePath> directories = {});
 
 // Adds one font made of exactly the given faces, for combinations AddFonts does not choose,

@@ -58,6 +58,11 @@ private:
     std::filesystem::path m_path;
 }; // class TemporaryFontDirectory
 
+[[nodiscard]] bool IsSameFace(const sd::FontFace& left, const sd::FontFace& right)
+{
+    return (left.path == right.path) && (left.faceIndex == right.faceIndex);
+}
+
 } // namespace
 
 TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
@@ -94,6 +99,7 @@ TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
 TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
 {
     constexpr sd::FontSpacing Monospaced = sd::FontSpacing::Monospaced;
+    constexpr sd::FontStyle Regular = sd::FontStyle::Regular;
     constexpr float FontSize = 16.0f;
     if (!sd::FindFont(sd::FontLanguage::English, Monospaced))
     {
@@ -115,10 +121,10 @@ TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
     {
         constexpr sd::FontLanguage Chinese = sd::FontLanguage::SimplifiedChinese;
         const sd::FontCandidate dualWidthFont{"simhei.ttf", {}};
-        if (sd::FindFont(Chinese, Monospaced, dualWidthFont))
+        if (sd::FindFont(Chinese, Monospaced, Regular, dualWidthFont))
         {
             ImFontAtlas atlas;
-            ImFont* font = sd::AddFonts(&atlas, Chinese, Monospaced, 0.0f, dualWidthFont);
+            ImFont* font = sd::AddFonts(&atlas, Chinese, Monospaced, Regular, 0.0f, dualWidthFont);
             ASSERT_NE(font, nullptr);
             ImFontBaked* baked = font->GetFontBaked(FontSize);
             const float columnAdvance = baked->GetCharAdvance('W');
@@ -160,6 +166,7 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     constexpr sd::FontLanguage English = sd::FontLanguage::English;
     constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
     constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
+    constexpr sd::FontStyle Regular = sd::FontStyle::Regular;
     const std::optional<sd::FontFace> systemFont = sd::FindFont();
     if (!systemFont)
     {
@@ -175,17 +182,17 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     // A candidate is found by file name in the given directories, or by absolute path.
     {
         const std::optional<sd::FontFace> notSearched =
-            sd::FindFont(English, Proportional, candidate);
+            sd::FindFont(English, Proportional, Regular, candidate);
         ASSERT_TRUE(notSearched);
         EXPECT_EQ(notSearched->path, systemFont->path);
 
         const std::optional<sd::FontFace> byName =
-            sd::FindFont(English, Proportional, candidate, directory.GetPath());
+            sd::FindFont(English, Proportional, Regular, candidate, directory.GetPath());
         ASSERT_TRUE(byName);
         EXPECT_EQ(byName->path, preferredPath);
 
         const std::optional<sd::FontFace> byPath =
-            sd::FindFont(English, Proportional, sd::FontCandidate{preferredPath, {}});
+            sd::FindFont(English, Proportional, Regular, sd::FontCandidate{preferredPath, {}});
         ASSERT_TRUE(byPath);
         EXPECT_EQ(byPath->path, preferredPath);
     }
@@ -194,7 +201,7 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     // for the UI would leave every other language without glyphs.
     {
         const std::optional<sd::FontFace> korean =
-            sd::FindFont(Korean, Proportional, candidate, directory.GetPath());
+            sd::FindFont(Korean, Proportional, Regular, candidate, directory.GetPath());
         EXPECT_EQ(korean.has_value(), sd::FindFont(Korean).has_value());
         if (korean)
         {
@@ -250,5 +257,61 @@ TEST(Font, MergeFontsCombinesUsableFacesByPriority)
         ImFontAtlas atlas;
         EXPECT_EQ(sd::MergeFonts(&atlas, unusable), nullptr);
         EXPECT_EQ(atlas.Fonts.Size, 0);
+    }
+}
+
+TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
+{
+    constexpr sd::FontLanguage English = sd::FontLanguage::English;
+    constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
+    constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
+    const auto find = [&](sd::FontLanguage language, sd::FontStyle style)
+    { return sd::FindFont(language, Proportional, style); };
+    const std::optional<sd::FontFace> regular = find(English, sd::FontStyle::Regular);
+    const std::optional<sd::FontFace> bold = find(English, sd::FontStyle::Bold);
+    const std::optional<sd::FontFace> italic = find(English, sd::FontStyle::Italic);
+    const std::optional<sd::FontFace> boldItalic = find(English, sd::FontStyle::BoldItalic);
+    if (!regular || !bold || !italic || !boldItalic)
+    {
+        SD_TEST_REQUIRE_SYSTEM_FONTS("No known system font is installed in every style");
+    }
+
+    // Every style is a face of its own, and the bold one is heavier, so its text is wider.
+    {
+        const auto measure = [](const sd::FontFace& face)
+        {
+            ImFontAtlas atlas;
+            ImFont* font = sd::MergeFonts(&atlas, face);
+            return (font != nullptr) ? font->GetFontBaked(32.0f)->GetCharAdvance('W') : 0.0f;
+        };
+        EXPECT_GT(measure(*bold), measure(*regular));
+        EXPECT_FALSE(IsSameFace(*italic, *regular));
+        EXPECT_FALSE(IsSameFace(*boldItalic, *bold));
+        EXPECT_FALSE(IsSameFace(*boldItalic, *italic));
+    }
+
+    // Korean fonts have no italic faces, so italic styles give the regular and bold ones.
+    {
+        const std::optional<sd::FontFace> koreanRegular = find(Korean, sd::FontStyle::Regular);
+        const std::optional<sd::FontFace> koreanBold = find(Korean, sd::FontStyle::Bold);
+        const std::optional<sd::FontFace> koreanItalic = find(Korean, sd::FontStyle::Italic);
+        const std::optional<sd::FontFace> koreanBoldItalic =
+            find(Korean, sd::FontStyle::BoldItalic);
+        if (koreanRegular && koreanBold)
+        {
+            EXPECT_FALSE(IsSameFace(*koreanBold, *koreanRegular));
+            ASSERT_TRUE(koreanItalic);
+            ASSERT_TRUE(koreanBoldItalic);
+            EXPECT_TRUE(IsSameFace(*koreanItalic, *koreanRegular));
+            EXPECT_TRUE(IsSameFace(*koreanBoldItalic, *koreanBold));
+        }
+    }
+
+    // A preferred candidate is not used for a style it is not of.
+    {
+        const std::optional<sd::FontFace> found = sd::FindFont(
+            English, Proportional, sd::FontStyle::Bold, sd::FontCandidate{regular->path, {}});
+        ASSERT_TRUE(found);
+        EXPECT_FALSE(IsSameFace(*found, *regular));
     }
 }

@@ -25,154 +25,224 @@ namespace sd
 namespace
 {
 
-struct SystemFontCandidate
+// One file and face of a system font; an empty fileName means the font has no such style.
+struct SystemFontVariant
 {
     std::u8string_view fileName;
-    // Selects the face within a collection; empty selects the first face.
-    std::string_view postScriptName;
-}; // struct SystemFontCandidate
+    // Selects the face within a collection; empty selects the first face of the style.
+    std::string_view postScriptName = {};
+}; // struct SystemFontVariant
 
-// Candidates are ordered by preference. Variable fonts are only listed where their default
-// instance is the regular weight, as the stb_truetype rasterizer ignores variation axes.
+// The styles of one design, so that a style is not taken from a different design while an
+// earlier one is installed. Chinese, Japanese, and Korean fonts have no italic faces.
+struct SystemFontFamily
+{
+    SystemFontVariant regular;
+    SystemFontVariant bold = {};
+    SystemFontVariant italic = {};
+    SystemFontVariant boldItalic = {};
+}; // struct SystemFontFamily
+
+// Families are ordered by preference. Variable fonts only provide the style of their default
+// instance, as the stb_truetype rasterizer ignores variation axes; among monospaced fonts,
+// families with every style in its own file therefore come first, so that all styles share
+// one column width.
 #if defined(_WIN32)
 
-constexpr SystemFontCandidate EnglishFonts[] = {
-    {u8"segoeui.ttf", {}},
-    {u8"tahoma.ttf", {}},
-    {u8"arial.ttf", {}},
+constexpr SystemFontFamily EnglishFonts[] = {
+    {{u8"segoeui.ttf"}, {u8"segoeuib.ttf"}, {u8"segoeuii.ttf"}, {u8"segoeuiz.ttf"}},
+    {{u8"tahoma.ttf"}, {u8"tahomabd.ttf"}},
+    {{u8"arial.ttf"}, {u8"arialbd.ttf"}, {u8"ariali.ttf"}, {u8"arialbi.ttf"}},
 };
-constexpr SystemFontCandidate EnglishMonospaceFonts[] = {
-    {u8"CascadiaMono.ttf", {}},
-    {u8"consola.ttf", {}},
-    {u8"lucon.ttf", {}},
-    {u8"cour.ttf", {}},
+constexpr SystemFontFamily EnglishMonospaceFonts[] = {
+    {{u8"consola.ttf"}, {u8"consolab.ttf"}, {u8"consolai.ttf"}, {u8"consolaz.ttf"}},
+    {{u8"CascadiaMono.ttf"}},
+    {{u8"lucon.ttf"}},
+    {{u8"cour.ttf"}, {u8"courbd.ttf"}, {u8"couri.ttf"}, {u8"courbi.ttf"}},
 };
-constexpr SystemFontCandidate SimplifiedChineseFonts[] = {
-    {u8"msyh.ttc", "MicrosoftYaHeiUI"},
-    {u8"msyh.ttf", {}},
-    {u8"simhei.ttf", {}},
-    {u8"simsun.ttc", "SimSun"},
+constexpr SystemFontFamily SimplifiedChineseFonts[] = {
+    {{u8"msyh.ttc", "MicrosoftYaHeiUI"}, {u8"msyhbd.ttc", "MicrosoftYaHeiUI-Bold"}},
+    {{u8"msyh.ttf"}, {u8"msyhbd.ttf"}},
+    {{u8"simhei.ttf"}},
+    {{u8"simsun.ttc", "SimSun"}},
 };
-constexpr SystemFontCandidate TraditionalChineseFonts[] = {
-    {u8"msjh.ttc", "MicrosoftJhengHeiUIRegular"},
-    {u8"msjh.ttf", {}},
-    {u8"mingliu.ttc", {}},
+constexpr SystemFontFamily TraditionalChineseFonts[] = {
+    {{u8"msjh.ttc", "MicrosoftJhengHeiUIRegular"}, {u8"msjhbd.ttc", "MicrosoftJhengHeiUIBold"}},
+    {{u8"msjh.ttf"}, {u8"msjhbd.ttf"}},
+    {{u8"mingliu.ttc"}},
 };
-constexpr SystemFontCandidate JapaneseFonts[] = {
-    {u8"YuGothM.ttc", "YuGothicUI-Regular"},
-    {u8"meiryo.ttc", "MeiryoUI"},
-    {u8"msgothic.ttc", "MS-UIGothic"},
+constexpr SystemFontFamily JapaneseFonts[] = {
+    {{u8"YuGothM.ttc", "YuGothicUI-Regular"}, {u8"YuGothB.ttc", "YuGothicUI-Bold"}},
+    {{u8"meiryo.ttc", "MeiryoUI"}, {u8"meiryob.ttc", "MeiryoUI-Bold"}},
+    {{u8"msgothic.ttc", "MS-UIGothic"}},
 };
-constexpr SystemFontCandidate KoreanFonts[] = {
-    {u8"malgun.ttf", {}},
-    {u8"gulim.ttc", {}},
+constexpr SystemFontFamily KoreanFonts[] = {
+    {{u8"malgun.ttf"}, {u8"malgunbd.ttf"}},
+    {{u8"gulim.ttc"}},
 };
 
 #elif defined(__APPLE__)
 
-constexpr SystemFontCandidate EnglishFonts[] = {
-    {u8"SFNS.ttf", {}},
-    {u8"SFNSText.ttf", {}},
-    {u8"HelveticaNeue.ttc", "HelveticaNeue"},
-    {u8"Helvetica.ttc", "Helvetica"},
-    {u8"Geneva.ttf", {}},
+constexpr SystemFontFamily EnglishFonts[] = {
+    {{u8"SFNS.ttf"}, {}, {u8"SFNSItalic.ttf"}},
+    {{u8"HelveticaNeue.ttc", "HelveticaNeue"},
+     {u8"HelveticaNeue.ttc", "HelveticaNeue-Bold"},
+     {u8"HelveticaNeue.ttc", "HelveticaNeue-Italic"},
+     {u8"HelveticaNeue.ttc", "HelveticaNeue-BoldItalic"}},
+    {{u8"Helvetica.ttc", "Helvetica"},
+     {u8"Helvetica.ttc", "Helvetica-Bold"},
+     {u8"Helvetica.ttc", "Helvetica-Oblique"},
+     {u8"Helvetica.ttc", "Helvetica-BoldOblique"}},
+    {{u8"Geneva.ttf"}},
 };
-constexpr SystemFontCandidate EnglishMonospaceFonts[] = {
-    {u8"SFNSMono.ttf", {}},
-    {u8"Menlo.ttc", "Menlo-Regular"},
-    {u8"Monaco.ttf", {}},
-    {u8"Courier New.ttf", {}},
+constexpr SystemFontFamily EnglishMonospaceFonts[] = {
+    {{u8"Menlo.ttc", "Menlo-Regular"},
+     {u8"Menlo.ttc", "Menlo-Bold"},
+     {u8"Menlo.ttc", "Menlo-Italic"},
+     {u8"Menlo.ttc", "Menlo-BoldItalic"}},
+    {{u8"SFNSMono.ttf"}, {}, {u8"SFNSMonoItalic.ttf"}},
+    {{u8"Monaco.ttf"}},
+    {{u8"Courier New.ttf"},
+     {u8"Courier New Bold.ttf"},
+     {u8"Courier New Italic.ttf"},
+     {u8"Courier New Bold Italic.ttf"}},
 };
-constexpr SystemFontCandidate SimplifiedChineseFonts[] = {
-    {u8"PingFang.ttc", "PingFangSC-Regular"},
-    {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
-    {u8"STHeiti Light.ttc", "STHeitiSC-Light"},
+constexpr SystemFontFamily SimplifiedChineseFonts[] = {
+    {{u8"PingFang.ttc", "PingFangSC-Regular"}, {u8"PingFang.ttc", "PingFangSC-Semibold"}},
+    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
+     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
+    {{u8"STHeiti Light.ttc", "STHeitiSC-Light"}},
 };
-constexpr SystemFontCandidate TraditionalChineseFonts[] = {
-    {u8"PingFang.ttc", "PingFangTC-Regular"},
-    {u8"STHeiti Light.ttc", "STHeitiTC-Light"},
-    {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
+constexpr SystemFontFamily TraditionalChineseFonts[] = {
+    {{u8"PingFang.ttc", "PingFangTC-Regular"}, {u8"PingFang.ttc", "PingFangTC-Semibold"}},
+    {{u8"STHeiti Light.ttc", "STHeitiTC-Light"}},
+    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
+     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
 };
-constexpr SystemFontCandidate JapaneseFonts[] = {
-    // "Hiragino Kaku Gothic W3.ttc" in Japanese, escaped to be independent of source encoding.
-    {u8"\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc", "HiraginoSans-W3"},
-    {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
+constexpr SystemFontFamily JapaneseFonts[] = {
+    // "Hiragino Kaku Gothic W3.ttc" and "W6.ttc" in Japanese, escaped to be independent of
+    // source encoding.
+    {{u8"\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc", "HiraginoSans-W3"},
+     {u8"\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W6.ttc", "HiraginoSans-W6"}},
+    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
+     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
 };
-constexpr SystemFontCandidate KoreanFonts[] = {
-    {u8"AppleSDGothicNeo.ttc", "AppleSDGothicNeo-Regular"},
-    {u8"AppleGothic.ttf", {}},
+constexpr SystemFontFamily KoreanFonts[] = {
+    {{u8"AppleSDGothicNeo.ttc", "AppleSDGothicNeo-Regular"},
+     {u8"AppleSDGothicNeo.ttc", "AppleSDGothicNeo-Bold"}},
+    {{u8"AppleGothic.ttf"}},
 };
 
 #else
 
-constexpr SystemFontCandidate EnglishFonts[] = {
-    {u8"NotoSans-Regular.ttf", {}},
-    {u8"NotoSans[wght].ttf", {}},
-    {u8"AdwaitaSans-Regular.ttf", {}},
-    {u8"Inter-Regular.ttf", {}},
-    {u8"Cantarell-Regular.otf", {}},
-    {u8"Ubuntu-R.ttf", {}},
-    {u8"DejaVuSans.ttf", {}},
-    {u8"LiberationSans-Regular.ttf", {}},
-    {u8"FreeSans.ttf", {}},
+constexpr SystemFontFamily EnglishFonts[] = {
+    {{u8"NotoSans-Regular.ttf"},
+     {u8"NotoSans-Bold.ttf"},
+     {u8"NotoSans-Italic.ttf"},
+     {u8"NotoSans-BoldItalic.ttf"}},
+    {{u8"NotoSans[wght].ttf"}, {}, {u8"NotoSans-Italic[wght].ttf"}},
+    {{u8"AdwaitaSans-Regular.ttf"}, {}, {u8"AdwaitaSans-Italic.ttf"}},
+    {{u8"Inter-Regular.ttf"},
+     {u8"Inter-Bold.ttf"},
+     {u8"Inter-Italic.ttf"},
+     {u8"Inter-BoldItalic.ttf"}},
+    {{u8"Cantarell-Regular.otf"}, {u8"Cantarell-Bold.otf"}},
+    {{u8"Ubuntu-R.ttf"}, {u8"Ubuntu-B.ttf"}, {u8"Ubuntu-RI.ttf"}, {u8"Ubuntu-BI.ttf"}},
+    {{u8"DejaVuSans.ttf"},
+     {u8"DejaVuSans-Bold.ttf"},
+     {u8"DejaVuSans-Oblique.ttf"},
+     {u8"DejaVuSans-BoldOblique.ttf"}},
+    {{u8"LiberationSans-Regular.ttf"},
+     {u8"LiberationSans-Bold.ttf"},
+     {u8"LiberationSans-Italic.ttf"},
+     {u8"LiberationSans-BoldItalic.ttf"}},
+    {{u8"FreeSans.ttf"},
+     {u8"FreeSansBold.ttf"},
+     {u8"FreeSansOblique.ttf"},
+     {u8"FreeSansBoldOblique.ttf"}},
 };
-constexpr SystemFontCandidate EnglishMonospaceFonts[] = {
-    {u8"NotoSansMono-Regular.ttf", {}},
-    {u8"NotoSansMono[wght].ttf", {}},
-    {u8"AdwaitaMono-Regular.ttf", {}},
-    {u8"DejaVuSansMono.ttf", {}},
-    {u8"UbuntuMono-R.ttf", {}},
-    {u8"LiberationMono-Regular.ttf", {}},
-    {u8"FreeMono.ttf", {}},
+constexpr SystemFontFamily EnglishMonospaceFonts[] = {
+    {{u8"DejaVuSansMono.ttf"},
+     {u8"DejaVuSansMono-Bold.ttf"},
+     {u8"DejaVuSansMono-Oblique.ttf"},
+     {u8"DejaVuSansMono-BoldOblique.ttf"}},
+    {{u8"AdwaitaMono-Regular.ttf"},
+     {u8"AdwaitaMono-Bold.ttf"},
+     {u8"AdwaitaMono-Italic.ttf"},
+     {u8"AdwaitaMono-BoldItalic.ttf"}},
+    {{u8"UbuntuMono-R.ttf"},
+     {u8"UbuntuMono-B.ttf"},
+     {u8"UbuntuMono-RI.ttf"},
+     {u8"UbuntuMono-BI.ttf"}},
+    {{u8"LiberationMono-Regular.ttf"},
+     {u8"LiberationMono-Bold.ttf"},
+     {u8"LiberationMono-Italic.ttf"},
+     {u8"LiberationMono-BoldItalic.ttf"}},
+    {{u8"NotoSansMono-Regular.ttf"}, {u8"NotoSansMono-Bold.ttf"}},
+    {{u8"NotoSansMono[wght].ttf"}},
+    {{u8"FreeMono.ttf"},
+     {u8"FreeMonoBold.ttf"},
+     {u8"FreeMonoOblique.ttf"},
+     {u8"FreeMonoBoldOblique.ttf"}},
 };
-constexpr SystemFontCandidate SimplifiedChineseFonts[] = {
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansCJKsc-Regular"},
-    {u8"NotoSansCJKsc-Regular.otf", {}},
-    {u8"NotoSansSC-Regular.otf", {}},
-    {u8"NotoSansSC-Regular.ttf", {}},
-    {u8"SourceHanSans-Regular.ttc", "SourceHanSansSC-Regular"},
-    {u8"SourceHanSansSC-Regular.otf", {}},
-    {u8"SourceHanSansCN-Regular.otf", {}},
-    {u8"wqy-microhei.ttc", {}},
-    {u8"wqy-zenhei.ttc", {}},
-    {u8"DroidSansFallbackFull.ttf", {}},
+constexpr SystemFontFamily SimplifiedChineseFonts[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKsc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKsc-Bold"}},
+    {{u8"NotoSansCJKsc-Regular.otf"}, {u8"NotoSansCJKsc-Bold.otf"}},
+    {{u8"NotoSansSC-Regular.otf"}, {u8"NotoSansSC-Bold.otf"}},
+    {{u8"NotoSansSC-Regular.ttf"}, {u8"NotoSansSC-Bold.ttf"}},
+    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansSC-Regular"},
+     {u8"SourceHanSans-Bold.ttc", "SourceHanSansSC-Bold"}},
+    {{u8"SourceHanSansSC-Regular.otf"}, {u8"SourceHanSansSC-Bold.otf"}},
+    {{u8"SourceHanSansCN-Regular.otf"}, {u8"SourceHanSansCN-Bold.otf"}},
+    {{u8"wqy-microhei.ttc"}},
+    {{u8"wqy-zenhei.ttc"}},
+    {{u8"DroidSansFallbackFull.ttf"}},
 };
-constexpr SystemFontCandidate TraditionalChineseFonts[] = {
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansCJKtc-Regular"},
-    {u8"NotoSansCJKtc-Regular.otf", {}},
-    {u8"NotoSansTC-Regular.otf", {}},
-    {u8"NotoSansTC-Regular.ttf", {}},
-    {u8"SourceHanSans-Regular.ttc", "SourceHanSansTC-Regular"},
-    {u8"SourceHanSansTC-Regular.otf", {}},
-    {u8"SourceHanSansTW-Regular.otf", {}},
-    {u8"wqy-microhei.ttc", {}},
-    {u8"wqy-zenhei.ttc", {}},
-    {u8"DroidSansFallbackFull.ttf", {}},
+constexpr SystemFontFamily TraditionalChineseFonts[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKtc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKtc-Bold"}},
+    {{u8"NotoSansCJKtc-Regular.otf"}, {u8"NotoSansCJKtc-Bold.otf"}},
+    {{u8"NotoSansTC-Regular.otf"}, {u8"NotoSansTC-Bold.otf"}},
+    {{u8"NotoSansTC-Regular.ttf"}, {u8"NotoSansTC-Bold.ttf"}},
+    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansTC-Regular"},
+     {u8"SourceHanSans-Bold.ttc", "SourceHanSansTC-Bold"}},
+    {{u8"SourceHanSansTC-Regular.otf"}, {u8"SourceHanSansTC-Bold.otf"}},
+    {{u8"SourceHanSansTW-Regular.otf"}, {u8"SourceHanSansTW-Bold.otf"}},
+    {{u8"wqy-microhei.ttc"}},
+    {{u8"wqy-zenhei.ttc"}},
+    {{u8"DroidSansFallbackFull.ttf"}},
 };
-constexpr SystemFontCandidate JapaneseFonts[] = {
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansCJKjp-Regular"},
-    {u8"NotoSansCJKjp-Regular.otf", {}},
-    {u8"NotoSansJP-Regular.otf", {}},
-    {u8"NotoSansJP-Regular.ttf", {}},
-    {u8"SourceHanSans-Regular.ttc", "SourceHanSans-Regular"},
-    {u8"SourceHanSansJP-Regular.otf", {}},
-    {u8"ipagp.ttf", {}},
-    {u8"VL-PGothic-Regular.ttf", {}},
-    {u8"TakaoPGothic.ttf", {}},
-    {u8"wqy-microhei.ttc", {}},
-    {u8"DroidSansFallbackFull.ttf", {}},
+constexpr SystemFontFamily JapaneseFonts[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKjp-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKjp-Bold"}},
+    {{u8"NotoSansCJKjp-Regular.otf"}, {u8"NotoSansCJKjp-Bold.otf"}},
+    {{u8"NotoSansJP-Regular.otf"}, {u8"NotoSansJP-Bold.otf"}},
+    {{u8"NotoSansJP-Regular.ttf"}, {u8"NotoSansJP-Bold.ttf"}},
+    {{u8"SourceHanSans-Regular.ttc", "SourceHanSans-Regular"},
+     {u8"SourceHanSans-Bold.ttc", "SourceHanSans-Bold"}},
+    {{u8"SourceHanSans-Regular.otf"}, {u8"SourceHanSans-Bold.otf"}},
+    {{u8"SourceHanSansJP-Regular.otf"}, {u8"SourceHanSansJP-Bold.otf"}},
+    {{u8"ipagp.ttf"}},
+    {{u8"VL-PGothic-Regular.ttf"}},
+    {{u8"TakaoPGothic.ttf"}},
+    {{u8"wqy-microhei.ttc"}},
+    {{u8"DroidSansFallbackFull.ttf"}},
 };
-constexpr SystemFontCandidate KoreanFonts[] = {
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansCJKkr-Regular"},
-    {u8"NotoSansCJKkr-Regular.otf", {}},
-    {u8"NotoSansKR-Regular.otf", {}},
-    {u8"NotoSansKR-Regular.ttf", {}},
-    {u8"SourceHanSans-Regular.ttc", "SourceHanSansK-Regular"},
-    {u8"SourceHanSansKR-Regular.otf", {}},
-    {u8"NanumGothic.ttf", {}},
-    {u8"UnDotum.ttf", {}},
-    {u8"wqy-microhei.ttc", {}},
-    {u8"DroidSansFallbackFull.ttf", {}},
+constexpr SystemFontFamily KoreanFonts[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKkr-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKkr-Bold"}},
+    {{u8"NotoSansCJKkr-Regular.otf"}, {u8"NotoSansCJKkr-Bold.otf"}},
+    {{u8"NotoSansKR-Regular.otf"}, {u8"NotoSansKR-Bold.otf"}},
+    {{u8"NotoSansKR-Regular.ttf"}, {u8"NotoSansKR-Bold.ttf"}},
+    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansK-Regular"},
+     {u8"SourceHanSans-Bold.ttc", "SourceHanSansK-Bold"}},
+    {{u8"SourceHanSansK-Regular.otf"}, {u8"SourceHanSansK-Bold.otf"}},
+    {{u8"SourceHanSansKR-Regular.otf"}, {u8"SourceHanSansKR-Bold.otf"}},
+    {{u8"NanumGothic.ttf"}, {u8"NanumGothicBold.ttf"}},
+    {{u8"UnDotum.ttf"}, {u8"UnDotumBold.ttf"}},
+    {{u8"wqy-microhei.ttc"}},
+    {{u8"DroidSansFallbackFull.ttf"}},
 };
 
 #endif
@@ -181,77 +251,108 @@ constexpr SystemFontCandidate KoreanFonts[] = {
 // Latin characters. These are open-source fonts on every platform: the ones shipped with
 // Windows (SimHei, MS Gothic, GulimChe) are dated, so the system's monospace and UI fonts
 // are mixed instead.
-constexpr SystemFontCandidate SimplifiedChineseMonospaceFonts[] = {
-    {u8"SarasaMonoSC-Regular.ttf", {}},
-    {u8"sarasa-mono-sc-regular.ttf", {}},
-    {u8"Sarasa-Regular.ttc", "Sarasa-Mono-SC-Regular"},
-    {u8"sarasa-regular.ttc", "Sarasa-Mono-SC-Regular"},
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKsc-Regular"},
-    {u8"NotoSansMonoCJKsc-Regular.otf", {}},
-    {u8"SourceHanMono.ttc", "SourceHanMonoSC-Regular"},
-    {u8"SourceHanMonoSC-Regular.otf", {}},
-    {u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"},
-    {u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"},
+constexpr SystemFontFamily SimplifiedChineseMonospaceFonts[] = {
+    {{u8"SarasaMonoSC-Regular.ttf"}, {u8"SarasaMonoSC-Bold.ttf"}},
+    {{u8"sarasa-mono-sc-regular.ttf"}, {u8"sarasa-mono-sc-bold.ttf"}},
+    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-SC-Regular"},
+     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-SC-Bold"}},
+    {{u8"sarasa-regular.ttc", "Sarasa-Mono-SC-Regular"},
+     {u8"sarasa-bold.ttc", "Sarasa-Mono-SC-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKsc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKsc-Bold"}},
+    {{u8"NotoSansMonoCJKsc-Regular.otf"}, {u8"NotoSansMonoCJKsc-Bold.otf"}},
+    {{u8"SourceHanMono.ttc", "SourceHanMonoSC-Regular"},
+     {u8"SourceHanMono.ttc", "SourceHanMonoSC-Bold"}},
+    {{u8"SourceHanMonoSC-Regular.otf"}, {u8"SourceHanMonoSC-Bold.otf"}},
+    {{u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"}},
+    {{u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"}},
 };
-constexpr SystemFontCandidate TraditionalChineseMonospaceFonts[] = {
-    {u8"SarasaMonoTC-Regular.ttf", {}},
-    {u8"sarasa-mono-tc-regular.ttf", {}},
-    {u8"Sarasa-Regular.ttc", "Sarasa-Mono-TC-Regular"},
-    {u8"sarasa-regular.ttc", "Sarasa-Mono-TC-Regular"},
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKtc-Regular"},
-    {u8"NotoSansMonoCJKtc-Regular.otf", {}},
-    {u8"SourceHanMono.ttc", "SourceHanMonoTC-Regular"},
-    {u8"SourceHanMonoTC-Regular.otf", {}},
-    {u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"},
-    {u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"},
+constexpr SystemFontFamily TraditionalChineseMonospaceFonts[] = {
+    {{u8"SarasaMonoTC-Regular.ttf"}, {u8"SarasaMonoTC-Bold.ttf"}},
+    {{u8"sarasa-mono-tc-regular.ttf"}, {u8"sarasa-mono-tc-bold.ttf"}},
+    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-TC-Regular"},
+     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-TC-Bold"}},
+    {{u8"sarasa-regular.ttc", "Sarasa-Mono-TC-Regular"},
+     {u8"sarasa-bold.ttc", "Sarasa-Mono-TC-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKtc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKtc-Bold"}},
+    {{u8"NotoSansMonoCJKtc-Regular.otf"}, {u8"NotoSansMonoCJKtc-Bold.otf"}},
+    {{u8"SourceHanMono.ttc", "SourceHanMonoTC-Regular"},
+     {u8"SourceHanMono.ttc", "SourceHanMonoTC-Bold"}},
+    {{u8"SourceHanMonoTC-Regular.otf"}, {u8"SourceHanMonoTC-Bold.otf"}},
+    {{u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"}},
+    {{u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"}},
 };
-constexpr SystemFontCandidate JapaneseMonospaceFonts[] = {
-    {u8"SarasaMonoJ-Regular.ttf", {}},
-    {u8"sarasa-mono-j-regular.ttf", {}},
-    {u8"Sarasa-Regular.ttc", "Sarasa-Mono-J-Regular"},
-    {u8"sarasa-regular.ttc", "Sarasa-Mono-J-Regular"},
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKjp-Regular"},
-    {u8"NotoSansMonoCJKjp-Regular.otf", {}},
-    {u8"SourceHanMono.ttc", "SourceHanMono-Regular"},
-    {u8"SourceHanMono-Regular.otf", {}},
-    {u8"ipag.ttf", {}},
-    {u8"VL-Gothic-Regular.ttf", {}},
+constexpr SystemFontFamily JapaneseMonospaceFonts[] = {
+    {{u8"SarasaMonoJ-Regular.ttf"}, {u8"SarasaMonoJ-Bold.ttf"}},
+    {{u8"sarasa-mono-j-regular.ttf"}, {u8"sarasa-mono-j-bold.ttf"}},
+    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-J-Regular"},
+     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-J-Bold"}},
+    {{u8"sarasa-regular.ttc", "Sarasa-Mono-J-Regular"},
+     {u8"sarasa-bold.ttc", "Sarasa-Mono-J-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKjp-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKjp-Bold"}},
+    {{u8"NotoSansMonoCJKjp-Regular.otf"}, {u8"NotoSansMonoCJKjp-Bold.otf"}},
+    {{u8"SourceHanMono.ttc", "SourceHanMono-Regular"},
+     {u8"SourceHanMono.ttc", "SourceHanMono-Bold"}},
+    {{u8"SourceHanMono-Regular.otf"}, {u8"SourceHanMono-Bold.otf"}},
+    {{u8"ipag.ttf"}},
+    {{u8"VL-Gothic-Regular.ttf"}},
 };
-constexpr SystemFontCandidate KoreanMonospaceFonts[] = {
-    {u8"SarasaMonoK-Regular.ttf", {}},
-    {u8"sarasa-mono-k-regular.ttf", {}},
-    {u8"Sarasa-Regular.ttc", "Sarasa-Mono-K-Regular"},
-    {u8"sarasa-regular.ttc", "Sarasa-Mono-K-Regular"},
-    {u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKkr-Regular"},
-    {u8"NotoSansMonoCJKkr-Regular.otf", {}},
-    {u8"SourceHanMono.ttc", "SourceHanMonoK-Regular"},
-    {u8"SourceHanMonoK-Regular.otf", {}},
-    {u8"D2Coding.ttf", {}},
-    {u8"NanumGothicCoding.ttf", {}},
+constexpr SystemFontFamily KoreanMonospaceFonts[] = {
+    {{u8"SarasaMonoK-Regular.ttf"}, {u8"SarasaMonoK-Bold.ttf"}},
+    {{u8"sarasa-mono-k-regular.ttf"}, {u8"sarasa-mono-k-bold.ttf"}},
+    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-K-Regular"},
+     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-K-Bold"}},
+    {{u8"sarasa-regular.ttc", "Sarasa-Mono-K-Regular"},
+     {u8"sarasa-bold.ttc", "Sarasa-Mono-K-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKkr-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKkr-Bold"}},
+    {{u8"NotoSansMonoCJKkr-Regular.otf"}, {u8"NotoSansMonoCJKkr-Bold.otf"}},
+    {{u8"SourceHanMono.ttc", "SourceHanMonoK-Regular"},
+     {u8"SourceHanMono.ttc", "SourceHanMonoK-Bold"}},
+    {{u8"SourceHanMonoK-Regular.otf"}, {u8"SourceHanMonoK-Bold.otf"}},
+    {{u8"D2Coding.ttf"}, {u8"D2CodingBold.ttf"}},
+    {{u8"NanumGothicCoding.ttf"}, {u8"NanumGothicCoding-Bold.ttf"}},
 };
 
-[[nodiscard]] std::span<const SystemFontCandidate> GetCandidates(
+[[nodiscard]] std::span<const SystemFontFamily> GetFamilies(
     FontLanguage language, FontSpacing spacing)
 {
-    const bool monospace = (spacing == FontSpacing::Monospaced);
+    const bool monospaced = (spacing == FontSpacing::Monospaced);
     switch (language)
     {
     case FontLanguage::English:
-        return monospace ? std::span<const SystemFontCandidate>(EnglishMonospaceFonts)
-                         : EnglishFonts;
+        return monospaced ? std::span<const SystemFontFamily>(EnglishMonospaceFonts) : EnglishFonts;
     case FontLanguage::SimplifiedChinese:
-        return monospace ? std::span<const SystemFontCandidate>(SimplifiedChineseMonospaceFonts)
-                         : SimplifiedChineseFonts;
+        return monospaced ? std::span<const SystemFontFamily>(SimplifiedChineseMonospaceFonts)
+                          : SimplifiedChineseFonts;
     case FontLanguage::TraditionalChinese:
-        return monospace ? std::span<const SystemFontCandidate>(TraditionalChineseMonospaceFonts)
-                         : TraditionalChineseFonts;
+        return monospaced ? std::span<const SystemFontFamily>(TraditionalChineseMonospaceFonts)
+                          : TraditionalChineseFonts;
     case FontLanguage::Japanese:
-        return monospace ? std::span<const SystemFontCandidate>(JapaneseMonospaceFonts)
-                         : JapaneseFonts;
+        return monospaced ? std::span<const SystemFontFamily>(JapaneseMonospaceFonts)
+                          : JapaneseFonts;
     case FontLanguage::Korean:
-        return monospace ? std::span<const SystemFontCandidate>(KoreanMonospaceFonts) : KoreanFonts;
+        return monospaced ? std::span<const SystemFontFamily>(KoreanMonospaceFonts) : KoreanFonts;
     }
     return {};
+}
+
+[[nodiscard]] const char* GetStyleName(FontStyle style)
+{
+    switch (style)
+    {
+    case FontStyle::Regular:
+        return "regular";
+    case FontStyle::Bold:
+        return "bold";
+    case FontStyle::Italic:
+        return "italic";
+    case FontStyle::BoldItalic:
+        return "bold italic";
+    }
+    return "unknown";
 }
 
 [[nodiscard]] const char* GetLanguageName(FontLanguage language)
@@ -411,6 +512,26 @@ void AppendEnvironmentDirectory(
     return static_cast<size_t>(file.gcount()) == bytes.size();
 }
 
+// What is asked of a face to count as a style.
+struct FaceTraits
+{
+    bool bold = false;
+    bool italic = false;
+
+    [[nodiscard]] bool operator==(const FaceTraits&) const = default;
+}; // struct FaceTraits
+
+// Chinese, Japanese, and Korean fonts have no italic faces, so italic is only asked of the
+// English font.
+[[nodiscard]] FaceTraits GetFaceTraits(FontStyle style, FontLanguage language)
+{
+    FaceTraits traits;
+    traits.bold = (style == FontStyle::Bold) || (style == FontStyle::BoldItalic);
+    traits.italic = (language == FontLanguage::English) &&
+                    ((style == FontStyle::Italic) || (style == FontStyle::BoldItalic));
+    return traits;
+}
+
 struct FaceInfo
 {
     // Whether the face has the tables the rasterizer needs, within the file: TrueType (glyf)
@@ -418,6 +539,7 @@ struct FaceInfo
     // system-private fonts. Dear ImGui asserts on a face it cannot load, so this is checked
     // before one is handed over.
     bool isLoadable = false;
+    FaceTraits traits;
     std::string postScriptName;
 }; // struct FaceInfo
 
@@ -430,6 +552,11 @@ struct FaceInfo
     constexpr uint32_t PostScriptNameId = 6;
     constexpr uint32_t MacintoshPlatformId = 1;
     constexpr size_t MaxNameLength = 256;
+    // Semibold and heavier, as some fonts have no heavier face.
+    constexpr uint32_t BoldWeightClass = 600;
+    constexpr uint32_t SelectionItalic = 0x001;
+    constexpr uint32_t SelectionBold = 0x020;
+    constexpr uint32_t SelectionOblique = 0x200;
 
     std::array<uint8_t, 12> header;
     if (!ReadAt(file, faceOffset, header))
@@ -444,6 +571,7 @@ struct FaceInfo
 
     FaceInfo info;
     uint64_t nameTableOffset = 0;
+    uint64_t metricsTableOffset = 0;
     std::vector<std::string_view> completeTables;
     for (size_t offset = 0; offset < tables.size(); offset += TableRecordSize)
     {
@@ -459,12 +587,26 @@ struct FaceInfo
         {
             nameTableOffset = tableOffset;
         }
+        else if (tag == "OS/2")
+        {
+            metricsTableOffset = tableOffset;
+        }
     }
     const auto hasTable = [&](std::string_view tag)
     { return std::ranges::find(completeTables, tag) != completeTables.end(); };
     info.isLoadable = hasTable("cmap") && hasTable("head") && hasTable("hhea") &&
                       hasTable("hmtx") &&
                       ((hasTable("glyf") && hasTable("loca")) || hasTable("CFF "));
+
+    // A face without the table is taken as regular.
+    std::array<uint8_t, 64> metrics;
+    if ((metricsTableOffset != 0) && ReadAt(file, metricsTableOffset, metrics))
+    {
+        const uint32_t weightClass = ReadBigEndian16(metrics.data() + 4);
+        const uint32_t selection = ReadBigEndian16(metrics.data() + 62);
+        info.traits.bold = (weightClass >= BoldWeightClass) || ((selection & SelectionBold) != 0);
+        info.traits.italic = (selection & (SelectionItalic | SelectionOblique)) != 0;
+    }
     if (nameTableOffset == 0)
     {
         return info;
@@ -549,9 +691,10 @@ struct FontFile
     return file;
 }
 
-// Returns the index of the face to load from the file, if it has one Dear ImGui can use.
+// Returns the index of the first face of the file that Dear ImGui can load, has the traits,
+// and has the PostScript name if one is given.
 [[nodiscard]] std::optional<uint32_t> FindFace(
-    const rad::FilePath& path, std::string_view postScriptName)
+    const rad::FilePath& path, std::string_view postScriptName, FaceTraits traits)
 {
     std::optional<FontFile> file = OpenFontFile(path);
     if (!file)
@@ -566,9 +709,10 @@ struct FontFile
         {
             return std::nullopt;
         }
-        if (postScriptName.empty() || (info->postScriptName == postScriptName))
+        if ((postScriptName.empty() || (info->postScriptName == postScriptName)) &&
+            info->isLoadable && (info->traits == traits))
         {
-            return info->isLoadable ? std::optional<uint32_t>(faceIndex) : std::nullopt;
+            return faceIndex;
         }
     }
     return std::nullopt;
@@ -602,16 +746,17 @@ struct FontFile
 
 using FontFilter = std::function<bool(const FontFace&)>;
 
-// Returns the face of the file at the path, if it is loadable and accepted.
+// Returns the face of the file at the path, if it has one that is accepted.
 [[nodiscard]] std::optional<FontFace> FindFileAt(
-    rad::FilePath path, std::string_view postScriptName, const FontFilter& filter)
+    rad::FilePath path, std::string_view postScriptName, FaceTraits traits,
+    const FontFilter& filter)
 {
     std::error_code error;
     if (!std::filesystem::is_regular_file(path, error))
     {
         return std::nullopt;
     }
-    const std::optional<uint32_t> faceIndex = FindFace(path, postScriptName);
+    const std::optional<uint32_t> faceIndex = FindFace(path, postScriptName, traits);
     if (!faceIndex)
     {
         return std::nullopt;
@@ -620,19 +765,20 @@ using FontFilter = std::function<bool(const FontFace&)>;
     return (!filter || filter(face)) ? std::optional<FontFace>(std::move(face)) : std::nullopt;
 }
 
-// Returns the file's face from the first directory where it is loadable and accepted. An
+// Returns the file's face from the first directory where it has one that is accepted. An
 // absolute path is looked up as it is.
 [[nodiscard]] std::optional<FontFace> FindFile(
     std::span<const rad::FilePath> directories, const rad::FilePath& fileName,
-    std::string_view postScriptName, const FontFilter& filter)
+    std::string_view postScriptName, FaceTraits traits, const FontFilter& filter)
 {
     if (fileName.is_absolute())
     {
-        return FindFileAt(fileName, postScriptName, filter);
+        return FindFileAt(fileName, postScriptName, traits, filter);
     }
     for (const rad::FilePath& directory : directories)
     {
-        if (std::optional<FontFace> face = FindFileAt(directory / fileName, postScriptName, filter))
+        if (std::optional<FontFace> face =
+                FindFileAt(directory / fileName, postScriptName, traits, filter))
         {
             return face;
         }
@@ -670,26 +816,36 @@ using FontFilter = std::function<bool(const FontFace&)>;
     return (font != nullptr) && font->IsGlyphInFont(character);
 }
 
-// Returns the first accepted font: a preferred candidate that covers the language, or else
-// one of the fonts known to be installed with the system.
+// Returns the first accepted font of the style: a preferred candidate that covers the
+// language, or else one of the fonts known to be installed with the system.
 [[nodiscard]] std::optional<FontFace> SearchFont(
     std::span<const rad::FilePath> directories, FontLanguage language, FontSpacing spacing,
-    std::span<const FontCandidate> preferredCandidates, const FontFilter& filter = {})
+    FontStyle style, std::span<const FontCandidate> preferredCandidates,
+    const FontFilter& filter = {})
 {
+    const FaceTraits traits = GetFaceTraits(style, language);
     const FontFilter preferredFilter = [&](const FontFace& face)
     { return CoversLanguage(face, language) && (!filter || filter(face)); };
     for (const FontCandidate& candidate : preferredCandidates)
     {
         if (std::optional<FontFace> face = FindFile(
-                directories, candidate.fileName, candidate.postScriptName, preferredFilter))
+                directories, candidate.fileName, candidate.postScriptName, traits, preferredFilter))
         {
             return face;
         }
     }
-    for (const SystemFontCandidate& candidate : GetCandidates(language, spacing))
+    for (const SystemFontFamily& family : GetFamilies(language, spacing))
     {
+        const SystemFontVariant& variant = traits.bold
+                                               ? (traits.italic ? family.boldItalic : family.bold)
+                                               : (traits.italic ? family.italic : family.regular);
+        if (variant.fileName.empty())
+        {
+            continue;
+        }
         if (std::optional<FontFace> face = FindFile(
-                directories, rad::FilePath(candidate.fileName), candidate.postScriptName, filter))
+                directories, rad::FilePath(variant.fileName), variant.postScriptName, traits,
+                filter))
         {
             return face;
         }
@@ -775,7 +931,7 @@ using FontFilter = std::function<bool(const FontFace&)>;
 }
 
 ImFont* AddProportionalFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, float sizePixels,
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontStyle style, float sizePixels,
     std::span<const FontCandidate> preferredCandidates,
     std::span<const rad::FilePath> preferredDirectories)
 {
@@ -784,11 +940,13 @@ ImFont* AddProportionalFonts(
     ImFont* font = nullptr;
     for (const FontLanguage language : GetLanguageOrder(languages))
     {
-        const std::optional<FontFace> face =
-            SearchFont(directories, language, FontSpacing::Proportional, preferredCandidates);
+        const std::optional<FontFace> face = SearchFont(
+            directories, language, FontSpacing::Proportional, style, preferredCandidates);
         if (!face)
         {
-            SD_LOG(warn, "No usable font found for {} text", GetLanguageName(language));
+            SD_LOG(
+                warn, "No usable {} font found for {} text", GetStyleName(style),
+                GetLanguageName(language));
             continue;
         }
         // The regional faces of one file share a glyph set, so another face would only add
@@ -811,7 +969,7 @@ ImFont* AddProportionalFonts(
 // language is then merged from a dual-width font with the same columns, or else from its
 // proportional font, which leaves that language's characters out of the column grid.
 ImFont* AddMonospaceFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, float sizePixels,
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontStyle style, float sizePixels,
     std::span<const FontCandidate> preferredCandidates,
     std::span<const rad::FilePath> preferredDirectories)
 {
@@ -834,19 +992,19 @@ ImFont* AddMonospaceFonts(
     {
         baseLanguage = order[1];
         baseFace = SearchFont(
-            directories, baseLanguage, FontSpacing::Monospaced, preferredCandidates,
+            directories, baseLanguage, FontSpacing::Monospaced, style, preferredCandidates,
             measureColumns(true));
     }
     if (!baseFace)
     {
         baseLanguage = FontLanguage::English;
         baseFace = SearchFont(
-            directories, baseLanguage, FontSpacing::Monospaced, preferredCandidates,
+            directories, baseLanguage, FontSpacing::Monospaced, style, preferredCandidates,
             measureColumns(false));
     }
     if (!baseFace)
     {
-        SD_LOG(warn, "No usable monospace font found");
+        SD_LOG(warn, "No usable {} monospace font found", GetStyleName(style));
         return nullptr;
     }
     ImFont* font = AddFace(atlas, *baseFace, false, sizePixels, baseLanguage);
@@ -863,7 +1021,7 @@ ImFont* AddMonospaceFonts(
             continue;
         }
         std::optional<FontFace> face = SearchFont(
-            directories, language, FontSpacing::Monospaced, preferredCandidates,
+            directories, language, FontSpacing::Monospaced, style, preferredCandidates,
             [&](const FontFace& candidate)
             {
                 const std::optional<float> advance = MeasureColumnAdvance(candidate, true);
@@ -871,11 +1029,13 @@ ImFont* AddMonospaceFonts(
             });
         if (!face)
         {
-            face =
-                SearchFont(directories, language, FontSpacing::Proportional, preferredCandidates);
+            face = SearchFont(
+                directories, language, FontSpacing::Proportional, style, preferredCandidates);
             if (!face)
             {
-                SD_LOG(warn, "No usable font found for {} text", GetLanguageName(language));
+                SD_LOG(
+                    warn, "No usable {} font found for {} text", GetStyleName(style),
+                    GetLanguageName(language));
                 continue;
             }
             SD_LOG(
@@ -899,8 +1059,8 @@ ImFont* AddMonospaceFonts(
 } // namespace
 
 std::optional<FontFace> FindFont(
-    FontLanguage language, FontSpacing spacing, rad::Span<const FontCandidate> candidates,
-    rad::Span<const rad::FilePath> directories)
+    FontLanguage language, FontSpacing spacing, FontStyle style,
+    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
 {
     FontFilter filter;
     if (spacing == FontSpacing::Monospaced)
@@ -908,18 +1068,19 @@ std::optional<FontFace> FindFont(
         filter = [language](const FontFace& face)
         { return MeasureColumnAdvance(face, language != FontLanguage::English).has_value(); };
     }
-    return SearchFont(GetFontDirectories(directories), language, spacing, candidates, filter);
+    return SearchFont(
+        GetFontDirectories(directories), language, spacing, style, candidates, filter);
 }
 
 ImFont* AddFonts(
     ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontSpacing spacing,
-    float sizePixels, rad::Span<const FontCandidate> candidates,
+    FontStyle style, float sizePixels, rad::Span<const FontCandidate> candidates,
     rad::Span<const rad::FilePath> directories)
 {
     assert(atlas != nullptr);
     return (spacing == FontSpacing::Monospaced)
-               ? AddMonospaceFonts(atlas, languages, sizePixels, candidates, directories)
-               : AddProportionalFonts(atlas, languages, sizePixels, candidates, directories);
+               ? AddMonospaceFonts(atlas, languages, style, sizePixels, candidates, directories)
+               : AddProportionalFonts(atlas, languages, style, sizePixels, candidates, directories);
 }
 
 ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
