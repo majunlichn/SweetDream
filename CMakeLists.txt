@@ -362,6 +362,10 @@ if(SD_BUILD_MEDIA)
         Source/SweetDream/Media/AudioBuffer.cpp
         Source/SweetDream/Media/AudioStream.h
         Source/SweetDream/Media/AudioStream.cpp
+        Source/SweetDream/Media/CameraSubsystem.h
+        Source/SweetDream/Media/CameraSubsystem.cpp
+        Source/SweetDream/Media/CameraDevice.h
+        Source/SweetDream/Media/CameraDevice.cpp
     )
     target_sources(SweetDream PRIVATE ${SWEETDREAM_MEDIA_SOURCES})
     source_group(
@@ -446,7 +450,7 @@ if(SD_BUILD_TESTS)
         target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
     endif()
     if(SD_BUILD_MEDIA)
-        list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp)
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp Tests/CameraTests.cpp)
     endif()
     target_sources(SweetDreamUnitTests PRIVATE ${SWEETDREAM_TEST_SOURCES})
     source_group(
