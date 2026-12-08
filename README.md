@@ -24,8 +24,10 @@ A C++20 application development framework, exposed as the CMake target
 - **Scene**: editable node hierarchies and transforms, shared point, line, and polygon meshes,
   PBR materials, textures, cameras, lights, and static scene import via Assimp.
 - **Platform**: SDL3 application lifecycle, event dispatch, and frame processing.
-- **Gui**: windows, Vulkan presentation, Dear ImGui/ImPlot integration, and system UI fonts
-  with optional Chinese, Japanese, and Korean coverage.
+- **Gui**: windows, Vulkan presentation, Dear ImGui/ImPlot integration, system UI fonts
+  with optional Chinese, Japanese, and Korean coverage, and light and dark style presets
+  following Fluent Design, Apple's Human Interface Guidelines, Material Design 3, and
+  Adobe Spectrum.
 - **Media**: SDL3 audio device listing, streams for playback, recording, and format
   conversion; SDL3_mixer audio file decoding and mixing with tracks, groups, and
   spatialization; camera device listing and frame capture.
@@ -95,7 +97,8 @@ SDL3 in use. Clear a cached override with `cmake -S . -B build -U SDL3_mixer_DIR
 
 ## Samples
 
-- [HelloTriangle](Samples/HelloTriangle): Vulkan triangle with Dear ImGui/ImPlot and system fonts.
+- [HelloTriangle](Samples/HelloTriangle): Vulkan triangle with Dear ImGui/ImPlot, system fonts,
+  and a style preset picker.
 - [ModelViewer](Samples/ModelViewer/README.md): interactive Vulkan viewer for static glTF models,
   with Orbit and Fly cameras and a scene inspector.
 - [ShaderToy](Samples/ShaderToy/README.md): Shadertoy effects with JSON-configured passes,

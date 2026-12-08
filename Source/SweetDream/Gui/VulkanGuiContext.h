@@ -2,6 +2,7 @@
 
 #include <SweetDream/GPU/Vulkan/VulkanCommon.h>
 #include <SweetDream/Gui/Font.h>
+#include <SweetDream/Gui/GuiStyle.h>
 
 #include <imgui.h>
 
@@ -44,6 +45,13 @@ public:
 
     [[nodiscard]] ImGuiIO& GetIO() const;
     [[nodiscard]] ImGuiStyle& GetStyle() const;
+    // Replaces the style with one given for scale 1, such as SetGuiStyle sets (see
+    // GuiStyle.h) or a default ImGuiStyle: its sizes are scaled for the window's display, and
+    // the font size and scale in use are kept. Call between frames. Init sets the DearImGui
+    // preset with its dark colors.
+    void SetStyle(const ImGuiStyle& style);
+    // Sets a style preset: SetGuiStyle followed by SetStyle.
+    void SetStyle(GuiStylePreset stylePreset, GuiColorScheme colorScheme = GuiColorScheme::Dark);
 
     // Adds one font covering English and the given languages to this context's atlas, as
     // FontLibrary::AddFonts does. The first font added becomes the default; ImGui embeds a default

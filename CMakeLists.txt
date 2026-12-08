@@ -320,6 +320,8 @@ if(SD_BUILD_GUI)
         Source/SweetDream/Gui/VulkanWindow.cpp
         Source/SweetDream/Gui/VulkanGuiContext.h
         Source/SweetDream/Gui/VulkanGuiContext.cpp
+        Source/SweetDream/Gui/GuiStyle.h
+        Source/SweetDream/Gui/GuiStyle.cpp
         Source/SweetDream/Gui/Font.h
         Source/SweetDream/Gui/Font.cpp
         Source/SweetDream/Gui/SystemFonts.h
@@ -470,7 +472,7 @@ if(SD_BUILD_TESTS)
         target_include_directories(SweetDreamUnitTests PRIVATE Samples/ModelViewer)
     endif()
     if(SD_BUILD_GUI)
-        list(APPEND SWEETDREAM_TEST_SOURCES Tests/FontTests.cpp)
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/FontTests.cpp Tests/GuiStyleTests.cpp)
     endif()
     if(SD_BUILD_MEDIA)
         list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp Tests/CameraTests.cpp)

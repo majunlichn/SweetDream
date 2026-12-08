@@ -12,6 +12,7 @@
 #include <SweetDream/GPU/Vulkan/VulkanUploader.h>
 #include <SweetDream/Core/IO/Logging.h>
 #include <SweetDream/Gui/Font.h>
+#include <SweetDream/Gui/GuiStyle.h>
 #include <SweetDream/Gui/VulkanGuiContext.h>
 #include <SweetDream/Platform/Application.h>
 #include <SweetDream/Shader/GLSLCompiler.h>
@@ -131,6 +132,39 @@ void main()
 )glsl";
 
 } // namespace
+
+// The style chosen in the style picker.
+struct StyleSelection
+{
+    // Index into StyleNames and StylePresets.
+    int styleIndex = 0;
+    bool dark = true;
+}; // struct StyleSelection
+
+constexpr const char* StyleNames[] = {
+    "Dear ImGui", "Fluent Design", "Apple Human Interface", "Material Design 3", "Adobe Spectrum",
+};
+
+constexpr sd::GuiStylePreset StylePresets[] = {
+    sd::GuiStylePreset::DearImGui,           sd::GuiStylePreset::FluentDesign,
+    sd::GuiStylePreset::AppleHumanInterface, sd::GuiStylePreset::MaterialDesign3,
+    sd::GuiStylePreset::AdobeSpectrum,
+};
+
+// Returns whether the selection changed. The caller applies it before the next frame, as a
+// style must not be replaced while a frame is being built.
+bool DrawStylePicker(bool* open, StyleSelection* selection)
+{
+    bool changed = false;
+    if (ImGui::Begin("Style", open, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        changed |=
+            ImGui::Combo("Design", &selection->styleIndex, StyleNames, IM_ARRAYSIZE(StyleNames));
+        changed |= ImGui::Checkbox("Dark", &selection->dark);
+    }
+    ImGui::End();
+    return changed;
+}
 
 // Fonts beside the default one; owned by the font atlas, and null where none was found.
 struct ViewerFonts
@@ -283,6 +317,7 @@ protected:
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
         SD_LOG(info, "Press F3 to show/hide the font viewer");
+        SD_LOG(info, "Press F4 to show/hide the style picker");
         // Wake the event loop so the triangle keeps rotating without input.
         SetEventWaitTimeout(1);
         return true;
@@ -306,6 +341,10 @@ protected:
             if (event.key.key == SDLK_F3)
             {
                 m_showFontViewer = !m_showFontViewer;
+            }
+            if (event.key.key == SDLK_F4)
+            {
+                m_showStylePicker = !m_showStylePicker;
             }
         }
 
@@ -366,6 +405,13 @@ protected:
         UpdateUniformBuffer(frameSlotIndex, extent);
         const vk::ImageSubresourceRange colorRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
 
+        if (m_styleSelectionChanged)
+        {
+            m_gui.SetStyle(
+                StylePresets[m_styleSelection.styleIndex],
+                m_styleSelection.dark ? sd::GuiColorScheme::Dark : sd::GuiColorScheme::Light);
+            m_styleSelectionChanged = false;
+        }
         m_gui.NewFrame();
         DrawTriangleCircumcircle();
         if (m_showDemoWindow)
@@ -379,6 +425,10 @@ protected:
         if (m_showFontViewer)
         {
             DrawFontViewer(&m_showFontViewer, m_viewerFonts);
+        }
+        if (m_showStylePicker)
+        {
+            m_styleSelectionChanged = DrawStylePicker(&m_showStylePicker, &m_styleSelection);
         }
 
         commandBuffer->Reset();
@@ -675,6 +725,9 @@ private:
     bool m_showPlotDemoWindow = false;
     bool m_showFontViewer = false;
     ViewerFonts m_viewerFonts;
+    bool m_showStylePicker = false;
+    StyleSelection m_styleSelection;
+    bool m_styleSelectionChanged = false;
 }; // class HelloTriangle
 
 #if defined(SDL_MAIN_USE_CALLBACKS)

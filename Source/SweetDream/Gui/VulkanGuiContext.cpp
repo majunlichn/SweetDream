@@ -131,11 +131,7 @@ bool VulkanGuiContext::Init(VulkanWindow* window, rad::Ref<VulkanDescriptorPool>
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 
-    ImGui::StyleColorsDark();
-    const float displayScale = std::max(m_window->GetDisplayScale(), 1.0f);
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.ScaleAllSizes(displayScale);
-    style.FontScaleDpi = displayScale;
+    SetStyle(GuiStylePreset::DearImGui);
 
     if (!ImGui_ImplSDL3_InitForVulkan(m_window->GetHandle()))
     {
@@ -278,6 +274,27 @@ ImGuiStyle& VulkanGuiContext::GetStyle() const
 {
     MakeCurrent();
     return ImGui::GetStyle();
+}
+
+void VulkanGuiContext::SetStyle(const ImGuiStyle& style)
+{
+    MakeCurrent();
+    ImGuiStyle& currentStyle = ImGui::GetStyle();
+    const float fontSizeBase = currentStyle.FontSizeBase;
+    const float fontScaleMain = currentStyle.FontScaleMain;
+    const float displayScale = std::max(m_window->GetDisplayScale(), 1.0f);
+    currentStyle = style;
+    currentStyle.ScaleAllSizes(displayScale);
+    currentStyle.FontSizeBase = fontSizeBase;
+    currentStyle.FontScaleMain = fontScaleMain;
+    currentStyle.FontScaleDpi = displayScale;
+}
+
+void VulkanGuiContext::SetStyle(GuiStylePreset stylePreset, GuiColorScheme colorScheme)
+{
+    ImGuiStyle style;
+    SetGuiStyle(style, stylePreset, colorScheme);
+    SetStyle(style);
 }
 
 ImFont* VulkanGuiContext::AddFonts(
