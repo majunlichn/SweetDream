@@ -322,6 +322,8 @@ if(SD_BUILD_GUI)
         Source/SweetDream/Gui/VulkanGuiContext.cpp
         Source/SweetDream/Gui/Font.h
         Source/SweetDream/Gui/Font.cpp
+        Source/SweetDream/Gui/SystemFonts.h
+        Source/SweetDream/Gui/SystemFonts.cpp
         Source/SweetDream/Gui/ImGuiLinearOutput.frag
     )
     set(IMGUI_LINEAR_OUTPUT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream/Gui/ImGuiLinearOutput.frag")

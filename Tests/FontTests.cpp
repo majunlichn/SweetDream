@@ -24,13 +24,16 @@ struct LanguageSample
     sd::FontLanguage language;
     // A character that text in this language needs and the base font lacks.
     ImWchar character;
+    // Another one, of a different kind where the language is written with several.
+    ImWchar otherCharacter;
 }; // struct LanguageSample
 
 constexpr LanguageSample LanguageSamples[] = {
-    {sd::FontLanguage::SimplifiedChinese, 0x6C49},
-    {sd::FontLanguage::TraditionalChinese, 0x6F22},
-    {sd::FontLanguage::Japanese, 0x3042},
-    {sd::FontLanguage::Korean, 0xD55C},
+    {sd::FontLanguage::SimplifiedChinese, 0x6C49, 0x8BED},
+    {sd::FontLanguage::TraditionalChinese, 0x6F22, 0x8A9E},
+    // Hiragana and Han.
+    {sd::FontLanguage::Japanese, 0x3042, 0x65E5},
+    {sd::FontLanguage::Korean, 0xD55C, 0xAC00},
 };
 
 // A directory for font files that no default search would find, removed with its contents.
@@ -65,9 +68,11 @@ private:
 
 } // namespace
 
-TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
+TEST(FontLibrary, AddFontsMergesInstalledLanguagesIntoOneFont)
 {
-    if (!sd::FindFont())
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
+    if (!library.FindFont())
     {
         SD_TEST_REQUIRE_SYSTEM_FONTS("No known system font is installed");
     }
@@ -77,7 +82,7 @@ TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
     std::vector<LanguageSample> installed;
     for (const LanguageSample& sample : LanguageSamples)
     {
-        if (sd::FindFont(sample.language))
+        if (library.FindFont(sample.language))
         {
             languages.push_back(sample.language);
             installed.push_back(sample);
@@ -85,7 +90,7 @@ TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
     }
 
     ImFontAtlas atlas;
-    ImFont* font = sd::AddFonts(&atlas, languages);
+    ImFont* font = library.AddFonts(&atlas, languages);
     ASSERT_NE(font, nullptr);
     EXPECT_EQ(atlas.Fonts.Size, 1);
     EXPECT_TRUE(font->IsGlyphInFont('A'));
@@ -96,79 +101,69 @@ TEST(Font, AddFontsMergesInstalledLanguagesIntoOneFont)
     }
 }
 
-TEST(Font, AddFontsMonospaceAlignsColumnsOrFallsBackToProportionalLanguageFonts)
+TEST(FontLibrary, AddFontsMonospacedGivesEachKindOfCharacterOneAdvance)
 {
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
+    constexpr sd::FontLanguage English = sd::FontLanguage::English;
     constexpr sd::FontSpacing Monospaced = sd::FontSpacing::Monospaced;
-    constexpr sd::FontStyle Regular = sd::FontStyle::Regular;
     constexpr float FontSize = 16.0f;
-    if (!sd::FindFont(sd::FontLanguage::English, Monospaced))
+    if (!library.FindFont(English, Monospaced))
     {
         SD_TEST_REQUIRE_SYSTEM_FONTS("No known system monospace font is installed");
     }
 
-    // Without languages, the English monospace font.
+    // Latin characters share one advance, and so do the characters of each language, such as
+    // kana and Han in Japanese: a font for UI text that narrows the kana must not be used.
+    for (const LanguageSample& sample : LanguageSamples)
     {
+        if (!library.FindFont(sample.language, Monospaced))
+        {
+            continue;
+        }
         ImFontAtlas atlas;
-        ImFont* font = sd::AddFonts(&atlas, {}, {.spacing = Monospaced});
+        ImFont* font = library.AddFonts(&atlas, sample.language, {.spacing = Monospaced});
         ASSERT_NE(font, nullptr);
+        ASSERT_TRUE(font->IsGlyphInFont(sample.character))
+            << "language " << static_cast<int>(sample.language);
         ImFontBaked* baked = font->GetFontBaked(FontSize);
         EXPECT_EQ(baked->GetCharAdvance('i'), baked->GetCharAdvance('W'));
+        EXPECT_FLOAT_EQ(
+            baked->GetCharAdvance(sample.character), baked->GetCharAdvance(sample.otherCharacter))
+            << "language " << static_cast<int>(sample.language);
     }
 
-    // A dual-width font of the first language also provides the Latin characters, so its
-    // full-width characters take two columns. SimHei ships with Windows and is dual-width,
-    // but is not chosen by default.
+    // A font designed with both, listed as a candidate, provides the Latin characters too,
+    // so that a full-width character is exactly two of them wide. SimHei ships with Windows.
     {
         constexpr sd::FontLanguage Chinese = sd::FontLanguage::SimplifiedChinese;
         const sd::FontCandidate dualWidthFont{"simhei.ttf", {}};
-        if (sd::FindFont(Chinese, Monospaced, Regular, dualWidthFont))
+        const std::optional<sd::FontFace> latinFace =
+            library.FindFont(English, Monospaced, sd::FontStyle::Regular, dualWidthFont);
+        if (latinFace && (latinFace->path.filename() == "simhei.ttf"))
         {
             ImFontAtlas atlas;
-            ImFont* font = sd::AddFonts(
+            ImFont* font = library.AddFonts(
                 &atlas, Chinese, {.spacing = Monospaced, .candidates = {dualWidthFont}});
             ASSERT_NE(font, nullptr);
+            EXPECT_EQ(font->Sources.Size, 1);
             ImFontBaked* baked = font->GetFontBaked(FontSize);
             const float columnAdvance = baked->GetCharAdvance('W');
             EXPECT_EQ(baked->GetCharAdvance('i'), columnAdvance);
             EXPECT_NEAR(baked->GetCharAdvance(0x6C49), 2.0f * columnAdvance, 0.02f * columnAdvance);
         }
     }
-
-    // A language without a dual-width font is still covered, by its proportional font, and
-    // Latin text keeps its fixed width.
-    {
-        std::vector<sd::FontLanguage> languages;
-        std::vector<LanguageSample> fallbacks;
-        for (const LanguageSample& sample : LanguageSamples)
-        {
-            if (!sd::FindFont(sample.language, Monospaced) && sd::FindFont(sample.language))
-            {
-                languages.push_back(sample.language);
-                fallbacks.push_back(sample);
-            }
-        }
-
-        ImFontAtlas atlas;
-        ImFont* font = sd::AddFonts(&atlas, languages, {.spacing = Monospaced});
-        ASSERT_NE(font, nullptr);
-        EXPECT_EQ(atlas.Fonts.Size, 1);
-        ImFontBaked* baked = font->GetFontBaked(FontSize);
-        EXPECT_EQ(baked->GetCharAdvance('i'), baked->GetCharAdvance('W'));
-        for (const LanguageSample& sample : fallbacks)
-        {
-            EXPECT_TRUE(font->IsGlyphInFont(sample.character))
-                << "language " << static_cast<int>(sample.language);
-        }
-    }
 }
 
-TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
+TEST(FontLibrary, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
 {
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
     constexpr sd::FontLanguage English = sd::FontLanguage::English;
     constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
     constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
     constexpr sd::FontStyle Regular = sd::FontStyle::Regular;
-    const std::optional<sd::FontFace> systemFont = sd::FindFont();
+    const std::optional<sd::FontFace> systemFont = library.FindFont();
     if (!systemFont)
     {
         SD_TEST_REQUIRE_SYSTEM_FONTS("No known system font is installed");
@@ -183,17 +178,17 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     // A candidate is found by file name in the given directories, or by absolute path.
     {
         const std::optional<sd::FontFace> notSearched =
-            sd::FindFont(English, Proportional, Regular, candidate);
+            library.FindFont(English, Proportional, Regular, candidate);
         ASSERT_TRUE(notSearched);
         EXPECT_EQ(notSearched->path, systemFont->path);
 
         const std::optional<sd::FontFace> byName =
-            sd::FindFont(English, Proportional, Regular, candidate, directory.GetPath());
+            library.FindFont(English, Proportional, Regular, candidate, directory.GetPath());
         ASSERT_TRUE(byName);
         EXPECT_EQ(byName->path, preferredPath);
 
         const std::optional<sd::FontFace> byPath =
-            sd::FindFont(English, Proportional, Regular, sd::FontCandidate{preferredPath, {}});
+            library.FindFont(English, Proportional, Regular, sd::FontCandidate{preferredPath, {}});
         ASSERT_TRUE(byPath);
         EXPECT_EQ(byPath->path, preferredPath);
     }
@@ -202,8 +197,8 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     // for the UI would leave every other language without glyphs.
     {
         const std::optional<sd::FontFace> korean =
-            sd::FindFont(Korean, Proportional, Regular, candidate, directory.GetPath());
-        EXPECT_EQ(korean.has_value(), sd::FindFont(Korean).has_value());
+            library.FindFont(Korean, Proportional, Regular, candidate, directory.GetPath());
+        EXPECT_EQ(korean.has_value(), library.FindFont(Korean).has_value());
         if (korean)
         {
             EXPECT_NE(korean->path, preferredPath);
@@ -211,10 +206,12 @@ TEST(Font, FindFontPrefersCandidatesOnlyForLanguagesTheyCover)
     }
 }
 
-TEST(Font, MergeFontsCombinesUsableFacesByPriority)
+TEST(FontLibrary, MergeFontsCombinesUsableFacesByPriority)
 {
-    const std::optional<sd::FontFace> english = sd::FindFont();
-    const std::optional<sd::FontFace> korean = sd::FindFont(sd::FontLanguage::Korean);
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
+    const std::optional<sd::FontFace> english = library.FindFont();
+    const std::optional<sd::FontFace> korean = library.FindFont(sd::FontLanguage::Korean);
     if (!english || !korean)
     {
         SD_TEST_REQUIRE_SYSTEM_FONTS("No known English and Korean system fonts are installed");
@@ -238,7 +235,7 @@ TEST(Font, MergeFontsCombinesUsableFacesByPriority)
         faces.push_back(*english);
         faces.push_back(*korean);
         ImFontAtlas atlas;
-        ImFont* font = sd::MergeFonts(&atlas, faces);
+        ImFont* font = library.MergeFonts(&atlas, faces);
         ASSERT_NE(font, nullptr);
         EXPECT_EQ(atlas.Fonts.Size, 1);
         EXPECT_TRUE(font->IsGlyphInFont(0xD55C));
@@ -246,7 +243,7 @@ TEST(Font, MergeFontsCombinesUsableFacesByPriority)
         // Latin characters come from the face listed first, not from the Korean font.
         constexpr float FontSize = 16.0f;
         ImFontAtlas englishAtlas;
-        ImFont* englishFont = sd::MergeFonts(&englishAtlas, *english);
+        ImFont* englishFont = library.MergeFonts(&englishAtlas, *english);
         ASSERT_NE(englishFont, nullptr);
         EXPECT_EQ(
             font->GetFontBaked(FontSize)->GetCharAdvance('W'),
@@ -256,18 +253,20 @@ TEST(Font, MergeFontsCombinesUsableFacesByPriority)
     // Without a usable face the atlas is left as it was.
     {
         ImFontAtlas atlas;
-        EXPECT_EQ(sd::MergeFonts(&atlas, unusable), nullptr);
+        EXPECT_EQ(library.MergeFonts(&atlas, unusable), nullptr);
         EXPECT_EQ(atlas.Fonts.Size, 0);
     }
 }
 
-TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
+TEST(FontLibrary, FindFontSelectsFacesOfTheRequestedStyle)
 {
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
     constexpr sd::FontLanguage English = sd::FontLanguage::English;
     constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
     constexpr sd::FontSpacing Proportional = sd::FontSpacing::Proportional;
     const auto find = [&](sd::FontLanguage language, sd::FontStyle style)
-    { return sd::FindFont(language, Proportional, style); };
+    { return library.FindFont(language, Proportional, style); };
     const std::optional<sd::FontFace> regular = find(English, sd::FontStyle::Regular);
     const std::optional<sd::FontFace> bold = find(English, sd::FontStyle::Bold);
     const std::optional<sd::FontFace> italic = find(English, sd::FontStyle::Italic);
@@ -279,10 +278,10 @@ TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
 
     // Every style is a face of its own, and the bold one is heavier, so its text is wider.
     {
-        const auto measure = [](const sd::FontFace& face)
+        const auto measure = [&library](const sd::FontFace& face)
         {
             ImFontAtlas atlas;
-            ImFont* font = sd::MergeFonts(&atlas, face);
+            ImFont* font = library.MergeFonts(&atlas, face);
             return (font != nullptr) ? font->GetFontBaked(32.0f)->GetCharAdvance('W') : 0.0f;
         };
         EXPECT_GT(measure(*bold), measure(*regular));
@@ -310,7 +309,7 @@ TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
 
     // A preferred candidate is not used for a style it is not of.
     {
-        const std::optional<sd::FontFace> found = sd::FindFont(
+        const std::optional<sd::FontFace> found = library.FindFont(
             English, Proportional, sd::FontStyle::Bold, sd::FontCandidate{regular->path, {}});
         ASSERT_TRUE(found);
         EXPECT_FALSE(IsSameFace(*found, *regular));
@@ -319,14 +318,14 @@ TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
 
 TEST(FontLibrary, SharesFontFilesBetweenTheFontsItAdds)
 {
+    // Before the atlases, which keep using its font data.
+    sd::FontLibrary library;
     constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
-    if (!sd::FindFont() || !sd::FindFont(Korean))
+    if (!library.FindFont() || !library.FindFont(Korean))
     {
         SD_TEST_REQUIRE_SYSTEM_FONTS("No known English and Korean system fonts are installed");
     }
 
-    // The library must outlive the atlas, which keeps using the font data.
-    sd::FontLibrary library;
     ImFontAtlas atlas;
     // Korean fonts have no italic faces, so both fonts merge the same Korean file, whatever
     // English fonts they are based on.
@@ -345,4 +344,15 @@ TEST(FontLibrary, SharesFontFilesBetweenTheFontsItAdds)
 
     // The shared data still renders in the font added later.
     EXPECT_TRUE(italic->IsGlyphInFont(0xD55C));
+
+    // Another spelling of the path names the same file, which is not read again.
+    {
+        const std::optional<sd::FontFace> korean = library.FindFont(Korean);
+        ASSERT_TRUE(korean);
+        const sd::FontFace respelled{
+            korean->path.parent_path() / "." / korean->path.filename(), korean->faceIndex};
+        ImFont* merged = library.MergeFonts(&atlas, respelled);
+        ASSERT_NE(merged, nullptr);
+        EXPECT_EQ(merged->Sources.back()->FontData, regularKorean->FontData);
+    }
 }

@@ -1,6 +1,7 @@
 #include <SweetDream/Gui/Font.h>
 
 #include <SweetDream/Core/IO/Logging.h>
+#include <SweetDream/Gui/SystemFonts.h>
 
 #include <SDL3/SDL_stdinc.h>
 
@@ -11,7 +12,6 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
-#include <functional>
 #include <map>
 #include <span>
 #include <string>
@@ -27,323 +27,6 @@ namespace sd
 {
 namespace
 {
-
-// The bytes of font files by path, as a FontLibrary keeps them.
-using FontFiles = std::map<rad::FilePath, std::vector<uint8_t>>;
-
-// One file and face of a system font; an empty fileName means the font has no such style.
-struct SystemFontVariant
-{
-    std::u8string_view fileName;
-    // Selects the face within a collection; empty selects the first face of the style.
-    std::string_view postScriptName = {};
-}; // struct SystemFontVariant
-
-// The styles of one design, so that a style is not taken from a different design while an
-// earlier one is installed. Chinese, Japanese, and Korean fonts have no italic faces.
-struct SystemFontFamily
-{
-    SystemFontVariant regular;
-    SystemFontVariant bold = {};
-    SystemFontVariant italic = {};
-    SystemFontVariant boldItalic = {};
-}; // struct SystemFontFamily
-
-// Families are ordered by preference. Variable fonts only provide the style of their default
-// instance, as the stb_truetype rasterizer ignores variation axes; among monospaced fonts,
-// families with every style in its own file therefore come first, so that all styles share
-// one column width.
-#if defined(_WIN32)
-
-constexpr SystemFontFamily EnglishFonts[] = {
-    {{u8"segoeui.ttf"}, {u8"segoeuib.ttf"}, {u8"segoeuii.ttf"}, {u8"segoeuiz.ttf"}},
-    {{u8"tahoma.ttf"}, {u8"tahomabd.ttf"}},
-    {{u8"arial.ttf"}, {u8"arialbd.ttf"}, {u8"ariali.ttf"}, {u8"arialbi.ttf"}},
-};
-constexpr SystemFontFamily EnglishMonospaceFonts[] = {
-    {{u8"consola.ttf"}, {u8"consolab.ttf"}, {u8"consolai.ttf"}, {u8"consolaz.ttf"}},
-    {{u8"CascadiaMono.ttf"}},
-    {{u8"lucon.ttf"}},
-    {{u8"cour.ttf"}, {u8"courbd.ttf"}, {u8"couri.ttf"}, {u8"courbi.ttf"}},
-};
-constexpr SystemFontFamily SimplifiedChineseFonts[] = {
-    {{u8"msyh.ttc", "MicrosoftYaHeiUI"}, {u8"msyhbd.ttc", "MicrosoftYaHeiUI-Bold"}},
-    {{u8"msyh.ttf"}, {u8"msyhbd.ttf"}},
-    {{u8"simhei.ttf"}},
-    {{u8"simsun.ttc", "SimSun"}},
-};
-constexpr SystemFontFamily TraditionalChineseFonts[] = {
-    {{u8"msjh.ttc", "MicrosoftJhengHeiUIRegular"}, {u8"msjhbd.ttc", "MicrosoftJhengHeiUIBold"}},
-    {{u8"msjh.ttf"}, {u8"msjhbd.ttf"}},
-    {{u8"mingliu.ttc"}},
-};
-constexpr SystemFontFamily JapaneseFonts[] = {
-    {{u8"YuGothM.ttc", "YuGothicUI-Regular"}, {u8"YuGothB.ttc", "YuGothicUI-Bold"}},
-    {{u8"meiryo.ttc", "MeiryoUI"}, {u8"meiryob.ttc", "MeiryoUI-Bold"}},
-    {{u8"msgothic.ttc", "MS-UIGothic"}},
-};
-constexpr SystemFontFamily KoreanFonts[] = {
-    {{u8"malgun.ttf"}, {u8"malgunbd.ttf"}},
-    {{u8"gulim.ttc"}},
-};
-
-#elif defined(__APPLE__)
-
-constexpr SystemFontFamily EnglishFonts[] = {
-    {{u8"SFNS.ttf"}, {}, {u8"SFNSItalic.ttf"}},
-    {{u8"HelveticaNeue.ttc", "HelveticaNeue"},
-     {u8"HelveticaNeue.ttc", "HelveticaNeue-Bold"},
-     {u8"HelveticaNeue.ttc", "HelveticaNeue-Italic"},
-     {u8"HelveticaNeue.ttc", "HelveticaNeue-BoldItalic"}},
-    {{u8"Helvetica.ttc", "Helvetica"},
-     {u8"Helvetica.ttc", "Helvetica-Bold"},
-     {u8"Helvetica.ttc", "Helvetica-Oblique"},
-     {u8"Helvetica.ttc", "Helvetica-BoldOblique"}},
-    {{u8"Geneva.ttf"}},
-};
-constexpr SystemFontFamily EnglishMonospaceFonts[] = {
-    {{u8"Menlo.ttc", "Menlo-Regular"},
-     {u8"Menlo.ttc", "Menlo-Bold"},
-     {u8"Menlo.ttc", "Menlo-Italic"},
-     {u8"Menlo.ttc", "Menlo-BoldItalic"}},
-    {{u8"SFNSMono.ttf"}, {}, {u8"SFNSMonoItalic.ttf"}},
-    {{u8"Monaco.ttf"}},
-    {{u8"Courier New.ttf"},
-     {u8"Courier New Bold.ttf"},
-     {u8"Courier New Italic.ttf"},
-     {u8"Courier New Bold Italic.ttf"}},
-};
-constexpr SystemFontFamily SimplifiedChineseFonts[] = {
-    {{u8"PingFang.ttc", "PingFangSC-Regular"}, {u8"PingFang.ttc", "PingFangSC-Semibold"}},
-    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
-     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
-    {{u8"STHeiti Light.ttc", "STHeitiSC-Light"}},
-};
-constexpr SystemFontFamily TraditionalChineseFonts[] = {
-    {{u8"PingFang.ttc", "PingFangTC-Regular"}, {u8"PingFang.ttc", "PingFangTC-Semibold"}},
-    {{u8"STHeiti Light.ttc", "STHeitiTC-Light"}},
-    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
-     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
-};
-constexpr SystemFontFamily JapaneseFonts[] = {
-    // "Hiragino Kaku Gothic W3.ttc" and "W6.ttc" in Japanese, escaped to be independent of
-    // source encoding.
-    {{u8"\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc", "HiraginoSans-W3"},
-     {u8"\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W6.ttc", "HiraginoSans-W6"}},
-    {{u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W3"},
-     {u8"Hiragino Sans GB.ttc", "HiraginoSansGB-W6"}},
-};
-constexpr SystemFontFamily KoreanFonts[] = {
-    {{u8"AppleSDGothicNeo.ttc", "AppleSDGothicNeo-Regular"},
-     {u8"AppleSDGothicNeo.ttc", "AppleSDGothicNeo-Bold"}},
-    {{u8"AppleGothic.ttf"}},
-};
-
-#else
-
-constexpr SystemFontFamily EnglishFonts[] = {
-    {{u8"NotoSans-Regular.ttf"},
-     {u8"NotoSans-Bold.ttf"},
-     {u8"NotoSans-Italic.ttf"},
-     {u8"NotoSans-BoldItalic.ttf"}},
-    {{u8"NotoSans[wght].ttf"}, {}, {u8"NotoSans-Italic[wght].ttf"}},
-    {{u8"AdwaitaSans-Regular.ttf"}, {}, {u8"AdwaitaSans-Italic.ttf"}},
-    {{u8"Inter-Regular.ttf"},
-     {u8"Inter-Bold.ttf"},
-     {u8"Inter-Italic.ttf"},
-     {u8"Inter-BoldItalic.ttf"}},
-    {{u8"Cantarell-Regular.otf"}, {u8"Cantarell-Bold.otf"}},
-    {{u8"Ubuntu-R.ttf"}, {u8"Ubuntu-B.ttf"}, {u8"Ubuntu-RI.ttf"}, {u8"Ubuntu-BI.ttf"}},
-    {{u8"DejaVuSans.ttf"},
-     {u8"DejaVuSans-Bold.ttf"},
-     {u8"DejaVuSans-Oblique.ttf"},
-     {u8"DejaVuSans-BoldOblique.ttf"}},
-    {{u8"LiberationSans-Regular.ttf"},
-     {u8"LiberationSans-Bold.ttf"},
-     {u8"LiberationSans-Italic.ttf"},
-     {u8"LiberationSans-BoldItalic.ttf"}},
-    {{u8"FreeSans.ttf"},
-     {u8"FreeSansBold.ttf"},
-     {u8"FreeSansOblique.ttf"},
-     {u8"FreeSansBoldOblique.ttf"}},
-};
-constexpr SystemFontFamily EnglishMonospaceFonts[] = {
-    {{u8"DejaVuSansMono.ttf"},
-     {u8"DejaVuSansMono-Bold.ttf"},
-     {u8"DejaVuSansMono-Oblique.ttf"},
-     {u8"DejaVuSansMono-BoldOblique.ttf"}},
-    {{u8"AdwaitaMono-Regular.ttf"},
-     {u8"AdwaitaMono-Bold.ttf"},
-     {u8"AdwaitaMono-Italic.ttf"},
-     {u8"AdwaitaMono-BoldItalic.ttf"}},
-    {{u8"UbuntuMono-R.ttf"},
-     {u8"UbuntuMono-B.ttf"},
-     {u8"UbuntuMono-RI.ttf"},
-     {u8"UbuntuMono-BI.ttf"}},
-    {{u8"LiberationMono-Regular.ttf"},
-     {u8"LiberationMono-Bold.ttf"},
-     {u8"LiberationMono-Italic.ttf"},
-     {u8"LiberationMono-BoldItalic.ttf"}},
-    {{u8"NotoSansMono-Regular.ttf"}, {u8"NotoSansMono-Bold.ttf"}},
-    {{u8"NotoSansMono[wght].ttf"}},
-    {{u8"FreeMono.ttf"},
-     {u8"FreeMonoBold.ttf"},
-     {u8"FreeMonoOblique.ttf"},
-     {u8"FreeMonoBoldOblique.ttf"}},
-};
-constexpr SystemFontFamily SimplifiedChineseFonts[] = {
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKsc-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKsc-Bold"}},
-    {{u8"NotoSansCJKsc-Regular.otf"}, {u8"NotoSansCJKsc-Bold.otf"}},
-    {{u8"NotoSansSC-Regular.otf"}, {u8"NotoSansSC-Bold.otf"}},
-    {{u8"NotoSansSC-Regular.ttf"}, {u8"NotoSansSC-Bold.ttf"}},
-    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansSC-Regular"},
-     {u8"SourceHanSans-Bold.ttc", "SourceHanSansSC-Bold"}},
-    {{u8"SourceHanSansSC-Regular.otf"}, {u8"SourceHanSansSC-Bold.otf"}},
-    {{u8"SourceHanSansCN-Regular.otf"}, {u8"SourceHanSansCN-Bold.otf"}},
-    {{u8"wqy-microhei.ttc"}},
-    {{u8"wqy-zenhei.ttc"}},
-    {{u8"DroidSansFallbackFull.ttf"}},
-};
-constexpr SystemFontFamily TraditionalChineseFonts[] = {
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKtc-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKtc-Bold"}},
-    {{u8"NotoSansCJKtc-Regular.otf"}, {u8"NotoSansCJKtc-Bold.otf"}},
-    {{u8"NotoSansTC-Regular.otf"}, {u8"NotoSansTC-Bold.otf"}},
-    {{u8"NotoSansTC-Regular.ttf"}, {u8"NotoSansTC-Bold.ttf"}},
-    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansTC-Regular"},
-     {u8"SourceHanSans-Bold.ttc", "SourceHanSansTC-Bold"}},
-    {{u8"SourceHanSansTC-Regular.otf"}, {u8"SourceHanSansTC-Bold.otf"}},
-    {{u8"SourceHanSansTW-Regular.otf"}, {u8"SourceHanSansTW-Bold.otf"}},
-    {{u8"wqy-microhei.ttc"}},
-    {{u8"wqy-zenhei.ttc"}},
-    {{u8"DroidSansFallbackFull.ttf"}},
-};
-constexpr SystemFontFamily JapaneseFonts[] = {
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKjp-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKjp-Bold"}},
-    {{u8"NotoSansCJKjp-Regular.otf"}, {u8"NotoSansCJKjp-Bold.otf"}},
-    {{u8"NotoSansJP-Regular.otf"}, {u8"NotoSansJP-Bold.otf"}},
-    {{u8"NotoSansJP-Regular.ttf"}, {u8"NotoSansJP-Bold.ttf"}},
-    {{u8"SourceHanSans-Regular.ttc", "SourceHanSans-Regular"},
-     {u8"SourceHanSans-Bold.ttc", "SourceHanSans-Bold"}},
-    {{u8"SourceHanSans-Regular.otf"}, {u8"SourceHanSans-Bold.otf"}},
-    {{u8"SourceHanSansJP-Regular.otf"}, {u8"SourceHanSansJP-Bold.otf"}},
-    {{u8"ipagp.ttf"}},
-    {{u8"VL-PGothic-Regular.ttf"}},
-    {{u8"TakaoPGothic.ttf"}},
-    {{u8"wqy-microhei.ttc"}},
-    {{u8"DroidSansFallbackFull.ttf"}},
-};
-constexpr SystemFontFamily KoreanFonts[] = {
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKkr-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKkr-Bold"}},
-    {{u8"NotoSansCJKkr-Regular.otf"}, {u8"NotoSansCJKkr-Bold.otf"}},
-    {{u8"NotoSansKR-Regular.otf"}, {u8"NotoSansKR-Bold.otf"}},
-    {{u8"NotoSansKR-Regular.ttf"}, {u8"NotoSansKR-Bold.ttf"}},
-    {{u8"SourceHanSans-Regular.ttc", "SourceHanSansK-Regular"},
-     {u8"SourceHanSans-Bold.ttc", "SourceHanSansK-Bold"}},
-    {{u8"SourceHanSansK-Regular.otf"}, {u8"SourceHanSansK-Bold.otf"}},
-    {{u8"SourceHanSansKR-Regular.otf"}, {u8"SourceHanSansKR-Bold.otf"}},
-    {{u8"NanumGothic.ttf"}, {u8"NanumGothicBold.ttf"}},
-    {{u8"UnDotum.ttf"}, {u8"UnDotumBold.ttf"}},
-    {{u8"wqy-microhei.ttc"}},
-    {{u8"DroidSansFallbackFull.ttf"}},
-};
-
-#endif
-
-// Dual-width monospace fonts, whose full-width characters take two columns of their own
-// Latin characters. These are open-source fonts on every platform: the ones shipped with
-// Windows (SimHei, MS Gothic, GulimChe) are dated, so the system's monospace and UI fonts
-// are mixed instead.
-constexpr SystemFontFamily SimplifiedChineseMonospaceFonts[] = {
-    {{u8"SarasaMonoSC-Regular.ttf"}, {u8"SarasaMonoSC-Bold.ttf"}},
-    {{u8"sarasa-mono-sc-regular.ttf"}, {u8"sarasa-mono-sc-bold.ttf"}},
-    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-SC-Regular"},
-     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-SC-Bold"}},
-    {{u8"sarasa-regular.ttc", "Sarasa-Mono-SC-Regular"},
-     {u8"sarasa-bold.ttc", "Sarasa-Mono-SC-Bold"}},
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKsc-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKsc-Bold"}},
-    {{u8"NotoSansMonoCJKsc-Regular.otf"}, {u8"NotoSansMonoCJKsc-Bold.otf"}},
-    {{u8"SourceHanMono.ttc", "SourceHanMonoSC-Regular"},
-     {u8"SourceHanMono.ttc", "SourceHanMonoSC-Bold"}},
-    {{u8"SourceHanMonoSC-Regular.otf"}, {u8"SourceHanMonoSC-Bold.otf"}},
-    {{u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"}},
-    {{u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"}},
-};
-constexpr SystemFontFamily TraditionalChineseMonospaceFonts[] = {
-    {{u8"SarasaMonoTC-Regular.ttf"}, {u8"SarasaMonoTC-Bold.ttf"}},
-    {{u8"sarasa-mono-tc-regular.ttf"}, {u8"sarasa-mono-tc-bold.ttf"}},
-    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-TC-Regular"},
-     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-TC-Bold"}},
-    {{u8"sarasa-regular.ttc", "Sarasa-Mono-TC-Regular"},
-     {u8"sarasa-bold.ttc", "Sarasa-Mono-TC-Bold"}},
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKtc-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKtc-Bold"}},
-    {{u8"NotoSansMonoCJKtc-Regular.otf"}, {u8"NotoSansMonoCJKtc-Bold.otf"}},
-    {{u8"SourceHanMono.ttc", "SourceHanMonoTC-Regular"},
-     {u8"SourceHanMono.ttc", "SourceHanMonoTC-Bold"}},
-    {{u8"SourceHanMonoTC-Regular.otf"}, {u8"SourceHanMonoTC-Bold.otf"}},
-    {{u8"wqy-zenhei.ttc", "WenQuanYiZenHeiMono"}},
-    {{u8"wqy-microhei.ttc", "WenQuanYiMicroHeiMono"}},
-};
-constexpr SystemFontFamily JapaneseMonospaceFonts[] = {
-    {{u8"SarasaMonoJ-Regular.ttf"}, {u8"SarasaMonoJ-Bold.ttf"}},
-    {{u8"sarasa-mono-j-regular.ttf"}, {u8"sarasa-mono-j-bold.ttf"}},
-    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-J-Regular"},
-     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-J-Bold"}},
-    {{u8"sarasa-regular.ttc", "Sarasa-Mono-J-Regular"},
-     {u8"sarasa-bold.ttc", "Sarasa-Mono-J-Bold"}},
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKjp-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKjp-Bold"}},
-    {{u8"NotoSansMonoCJKjp-Regular.otf"}, {u8"NotoSansMonoCJKjp-Bold.otf"}},
-    {{u8"SourceHanMono.ttc", "SourceHanMono-Regular"},
-     {u8"SourceHanMono.ttc", "SourceHanMono-Bold"}},
-    {{u8"SourceHanMono-Regular.otf"}, {u8"SourceHanMono-Bold.otf"}},
-    {{u8"ipag.ttf"}},
-    {{u8"VL-Gothic-Regular.ttf"}},
-};
-constexpr SystemFontFamily KoreanMonospaceFonts[] = {
-    {{u8"SarasaMonoK-Regular.ttf"}, {u8"SarasaMonoK-Bold.ttf"}},
-    {{u8"sarasa-mono-k-regular.ttf"}, {u8"sarasa-mono-k-bold.ttf"}},
-    {{u8"Sarasa-Regular.ttc", "Sarasa-Mono-K-Regular"},
-     {u8"Sarasa-Bold.ttc", "Sarasa-Mono-K-Bold"}},
-    {{u8"sarasa-regular.ttc", "Sarasa-Mono-K-Regular"},
-     {u8"sarasa-bold.ttc", "Sarasa-Mono-K-Bold"}},
-    {{u8"NotoSansCJK-Regular.ttc", "NotoSansMonoCJKkr-Regular"},
-     {u8"NotoSansCJK-Bold.ttc", "NotoSansMonoCJKkr-Bold"}},
-    {{u8"NotoSansMonoCJKkr-Regular.otf"}, {u8"NotoSansMonoCJKkr-Bold.otf"}},
-    {{u8"SourceHanMono.ttc", "SourceHanMonoK-Regular"},
-     {u8"SourceHanMono.ttc", "SourceHanMonoK-Bold"}},
-    {{u8"SourceHanMonoK-Regular.otf"}, {u8"SourceHanMonoK-Bold.otf"}},
-    {{u8"D2Coding.ttf"}, {u8"D2CodingBold.ttf"}},
-    {{u8"NanumGothicCoding.ttf"}, {u8"NanumGothicCoding-Bold.ttf"}},
-};
-
-[[nodiscard]] std::span<const SystemFontFamily> GetFamilies(
-    FontLanguage language, FontSpacing spacing)
-{
-    const bool monospaced = (spacing == FontSpacing::Monospaced);
-    switch (language)
-    {
-    case FontLanguage::English:
-        return monospaced ? std::span<const SystemFontFamily>(EnglishMonospaceFonts) : EnglishFonts;
-    case FontLanguage::SimplifiedChinese:
-        return monospaced ? std::span<const SystemFontFamily>(SimplifiedChineseMonospaceFonts)
-                          : SimplifiedChineseFonts;
-    case FontLanguage::TraditionalChinese:
-        return monospaced ? std::span<const SystemFontFamily>(TraditionalChineseMonospaceFonts)
-                          : TraditionalChineseFonts;
-    case FontLanguage::Japanese:
-        return monospaced ? std::span<const SystemFontFamily>(JapaneseMonospaceFonts)
-                          : JapaneseFonts;
-    case FontLanguage::Korean:
-        return monospaced ? std::span<const SystemFontFamily>(KoreanMonospaceFonts) : KoreanFonts;
-    }
-    return {};
-}
 
 [[nodiscard]] const char* GetStyleName(FontStyle style)
 {
@@ -431,7 +114,7 @@ void AppendEnvironmentDirectory(
 
 #endif
 
-[[nodiscard]] std::vector<rad::FilePath> GetSystemFontRoots()
+[[nodiscard]] std::vector<rad::FilePath> ListSystemFontRoots()
 {
     std::vector<rad::FilePath> roots;
 #if defined(_WIN32)
@@ -451,7 +134,9 @@ void AppendEnvironmentDirectory(
         }
     }
 #else
-    if (SDL_getenv("XDG_DATA_HOME") != nullptr)
+    // An empty value counts as unset.
+    const char* dataHome = SDL_getenv("XDG_DATA_HOME");
+    if ((dataHome != nullptr) && (dataHome[0] != '\0'))
     {
         AppendEnvironmentDirectory(roots, "XDG_DATA_HOME", "fonts");
     }
@@ -504,7 +189,7 @@ void AppendNestedDirectories(
 [[nodiscard]] std::vector<rad::FilePath> ListSystemFontDirectories()
 {
     std::vector<rad::FilePath> directories;
-    AppendNestedDirectories(directories, GetSystemFontRoots());
+    AppendNestedDirectories(directories, ListSystemFontRoots());
     return directories;
 }
 
@@ -537,154 +222,61 @@ void AppendNestedDirectories(
     return static_cast<size_t>(file.gcount()) == bytes.size();
 }
 
-// What is asked of a face to count as a style.
-struct FaceTraits
+// What is searched for, in the terms of the public interface.
+struct FontQuery
 {
-    bool bold = false;
-    bool italic = false;
+    FontLanguage language = FontLanguage::English;
+    FontSpacing spacing = FontSpacing::Proportional;
+    FontStyle style = FontStyle::Regular;
+}; // struct FontQuery
 
-    [[nodiscard]] bool operator==(const FaceTraits&) const = default;
-}; // struct FaceTraits
-
-// Chinese, Japanese, and Korean fonts have no italic faces, so italic is only asked of the
-// English font.
-[[nodiscard]] FaceTraits GetFaceTraits(FontStyle style, FontLanguage language)
+// Returns the style to look for in a font of the language: Chinese, Japanese, and Korean
+// fonts have no italic faces, so their regular and bold ones stand in.
+[[nodiscard]] FontStyle GetFaceStyle(FontStyle style, FontLanguage language)
 {
-    FaceTraits traits;
-    traits.bold = (style == FontStyle::Bold) || (style == FontStyle::BoldItalic);
-    traits.italic = (language == FontLanguage::English) &&
-                    ((style == FontStyle::Italic) || (style == FontStyle::BoldItalic));
-    return traits;
+    if (language != FontLanguage::English)
+    {
+        if (style == FontStyle::Italic)
+        {
+            return FontStyle::Regular;
+        }
+        if (style == FontStyle::BoldItalic)
+        {
+            return FontStyle::Bold;
+        }
+    }
+    return style;
 }
 
-struct FaceInfo
+[[nodiscard]] const SystemFontVariant& GetVariant(const SystemFontFamily& family, FontStyle style)
 {
-    // Whether the face has the tables the rasterizer needs, within the file: TrueType (glyf)
-    // or CFF outlines, but not CFF2 or other formats used by some variable and
-    // system-private fonts. Dear ImGui asserts on a face it cannot load, so this is checked
-    // before one is handed over.
-    bool isLoadable = false;
-    FaceTraits traits;
-    std::string postScriptName;
-}; // struct FaceInfo
-
-// Reads the sfnt table directory at faceOffset, without loading the glyph data.
-[[nodiscard]] std::optional<FaceInfo> ReadFaceInfo(
-    std::ifstream& file, uint64_t fileSize, uint64_t faceOffset)
-{
-    constexpr size_t TableRecordSize = 16;
-    constexpr size_t NameRecordSize = 12;
-    constexpr uint32_t PostScriptNameId = 6;
-    constexpr uint32_t MacintoshPlatformId = 1;
-    constexpr size_t MaxNameLength = 256;
-    // Semibold and heavier, as some fonts have no heavier face.
-    constexpr uint32_t BoldWeightClass = 600;
-    constexpr uint32_t SelectionItalic = 0x001;
-    constexpr uint32_t SelectionBold = 0x020;
-    constexpr uint32_t SelectionOblique = 0x200;
-
-    std::array<uint8_t, 12> header;
-    if (!ReadAt(file, faceOffset, header))
+    switch (style)
     {
-        return std::nullopt;
+    case FontStyle::Regular:
+        return family.regular;
+    case FontStyle::Bold:
+        return family.bold;
+    case FontStyle::Italic:
+        return family.italic;
+    case FontStyle::BoldItalic:
+        return family.boldItalic;
     }
-    std::vector<uint8_t> tables(ReadBigEndian16(header.data() + 4) * TableRecordSize);
-    if (!ReadAt(file, faceOffset + header.size(), tables))
-    {
-        return std::nullopt;
-    }
-
-    FaceInfo info;
-    uint64_t nameTableOffset = 0;
-    uint64_t metricsTableOffset = 0;
-    std::vector<std::string_view> completeTables;
-    for (size_t offset = 0; offset < tables.size(); offset += TableRecordSize)
-    {
-        const std::string_view tag(reinterpret_cast<const char*>(tables.data() + offset), 4);
-        const uint64_t tableOffset = ReadBigEndian32(tables.data() + offset + 8);
-        const uint64_t tableLength = ReadBigEndian32(tables.data() + offset + 12);
-        if (tableOffset + tableLength > fileSize)
-        {
-            continue;
-        }
-        completeTables.push_back(tag);
-        if (tag == "name")
-        {
-            nameTableOffset = tableOffset;
-        }
-        else if (tag == "OS/2")
-        {
-            metricsTableOffset = tableOffset;
-        }
-    }
-    const auto hasTable = [&](std::string_view tag)
-    { return std::ranges::find(completeTables, tag) != completeTables.end(); };
-    info.isLoadable = hasTable("cmap") && hasTable("head") && hasTable("hhea") &&
-                      hasTable("hmtx") &&
-                      ((hasTable("glyf") && hasTable("loca")) || hasTable("CFF "));
-
-    // A face without the table is taken as regular.
-    std::array<uint8_t, 64> metrics;
-    if ((metricsTableOffset != 0) && ReadAt(file, metricsTableOffset, metrics))
-    {
-        const uint32_t weightClass = ReadBigEndian16(metrics.data() + 4);
-        const uint32_t selection = ReadBigEndian16(metrics.data() + 62);
-        info.traits.bold = (weightClass >= BoldWeightClass) || ((selection & SelectionBold) != 0);
-        info.traits.italic = (selection & (SelectionItalic | SelectionOblique)) != 0;
-    }
-    if (nameTableOffset == 0)
-    {
-        return info;
-    }
-
-    std::array<uint8_t, 6> nameHeader;
-    if (!ReadAt(file, nameTableOffset, nameHeader))
-    {
-        return info;
-    }
-    const uint64_t stringStorageOffset = nameTableOffset + ReadBigEndian16(nameHeader.data() + 4);
-    std::vector<uint8_t> records(ReadBigEndian16(nameHeader.data() + 2) * NameRecordSize);
-    if (!ReadAt(file, nameTableOffset + nameHeader.size(), records))
-    {
-        return info;
-    }
-    for (size_t offset = 0; offset < records.size(); offset += NameRecordSize)
-    {
-        const uint8_t* record = records.data() + offset;
-        if (ReadBigEndian16(record + 6) != PostScriptNameId)
-        {
-            continue;
-        }
-        std::vector<uint8_t> name(std::min<size_t>(ReadBigEndian16(record + 8), MaxNameLength));
-        if (!ReadAt(file, stringStorageOffset + ReadBigEndian16(record + 10), name))
-        {
-            continue;
-        }
-        // PostScript names are ASCII, stored as single bytes on the Macintosh platform and
-        // as UTF-16BE on the others.
-        const size_t bytesPerCharacter = (ReadBigEndian16(record) == MacintoshPlatformId) ? 1 : 2;
-        for (size_t index = bytesPerCharacter - 1; index < name.size(); index += bytesPerCharacter)
-        {
-            info.postScriptName.push_back(static_cast<char>(name[index]));
-        }
-        break;
-    }
-    return info;
+    return family.regular;
 }
 
 // An open font file and where each of its faces starts.
-struct FontFile
+struct FontFileStream
 {
     std::ifstream stream;
     uint64_t size = 0;
     std::vector<uint32_t> faceOffsets;
-}; // struct FontFile
+}; // struct FontFileStream
 
-[[nodiscard]] std::optional<FontFile> OpenFontFile(const rad::FilePath& path)
+[[nodiscard]] std::optional<FontFileStream> OpenFontFile(const rad::FilePath& path)
 {
     constexpr uint32_t MaxFaceCount = 256;
 
-    FontFile file;
+    FontFileStream file;
     file.stream.open(path, std::ios::binary | std::ios::ate);
     if (!file.stream)
     {
@@ -716,26 +308,154 @@ struct FontFile
     return file;
 }
 
-// Returns the index of the first face of the file that Dear ImGui can load, has the traits,
-// and has the PostScript name if one is given.
-[[nodiscard]] std::optional<uint32_t> FindFace(
-    const rad::FilePath& path, std::string_view postScriptName, FaceTraits traits)
+// The tables of a face that are read here; an offset of 0 means the face has no such table.
+struct FaceTables
 {
-    std::optional<FontFile> file = OpenFontFile(path);
+    // Whether the face has the tables the rasterizer needs, within the file: TrueType (glyf)
+    // or CFF outlines, but not CFF2 or other formats used by some variable and
+    // system-private fonts. Dear ImGui asserts on a face it cannot load, so this is checked
+    // before one is handed over.
+    bool isLoadable = false;
+    uint64_t nameTableOffset = 0;
+    uint64_t os2TableOffset = 0;
+}; // struct FaceTables
+
+// Reads the sfnt table directory of the face, without loading the glyph data.
+[[nodiscard]] std::optional<FaceTables> ReadFaceTables(FontFileStream& fontFile, uint32_t faceIndex)
+{
+    constexpr size_t TableRecordSize = 16;
+
+    std::ifstream& file = fontFile.stream;
+    const uint64_t faceOffset = fontFile.faceOffsets[faceIndex];
+    std::array<uint8_t, 12> header;
+    if (!ReadAt(file, faceOffset, header))
+    {
+        return std::nullopt;
+    }
+    std::vector<uint8_t> tableRecords(ReadBigEndian16(header.data() + 4) * TableRecordSize);
+    if (!ReadAt(file, faceOffset + header.size(), tableRecords))
+    {
+        return std::nullopt;
+    }
+
+    FaceTables tables;
+    std::vector<std::string_view> completeTables;
+    for (size_t offset = 0; offset < tableRecords.size(); offset += TableRecordSize)
+    {
+        const std::string_view tag(reinterpret_cast<const char*>(tableRecords.data() + offset), 4);
+        const uint64_t tableOffset = ReadBigEndian32(tableRecords.data() + offset + 8);
+        const uint64_t tableLength = ReadBigEndian32(tableRecords.data() + offset + 12);
+        if (tableOffset + tableLength > fontFile.size)
+        {
+            continue;
+        }
+        completeTables.push_back(tag);
+        if (tag == "name")
+        {
+            tables.nameTableOffset = tableOffset;
+        }
+        else if (tag == "OS/2")
+        {
+            tables.os2TableOffset = tableOffset;
+        }
+    }
+    const auto hasTable = [&](std::string_view tag)
+    { return std::ranges::find(completeTables, tag) != completeTables.end(); };
+    tables.isLoadable = hasTable("cmap") && hasTable("head") && hasTable("hhea") &&
+                        hasTable("hmtx") &&
+                        ((hasTable("glyf") && hasTable("loca")) || hasTable("CFF "));
+    return tables;
+}
+
+// Reads the style from the OS/2 table; a face without the table is taken as regular.
+[[nodiscard]] FontStyle ReadFaceStyle(std::ifstream& file, uint64_t os2TableOffset)
+{
+    // Semibold and heavier, as some fonts have no heavier face.
+    constexpr uint32_t BoldWeightClass = 600;
+    constexpr uint32_t SelectionItalic = 0x001;
+    constexpr uint32_t SelectionBold = 0x020;
+    constexpr uint32_t SelectionOblique = 0x200;
+
+    std::array<uint8_t, 64> os2Table;
+    if ((os2TableOffset == 0) || !ReadAt(file, os2TableOffset, os2Table))
+    {
+        return FontStyle::Regular;
+    }
+    const uint32_t weightClass = ReadBigEndian16(os2Table.data() + 4);
+    const uint32_t selection = ReadBigEndian16(os2Table.data() + 62);
+    const bool bold = (weightClass >= BoldWeightClass) || ((selection & SelectionBold) != 0);
+    const bool italic = (selection & (SelectionItalic | SelectionOblique)) != 0;
+    if (bold)
+    {
+        return italic ? FontStyle::BoldItalic : FontStyle::Bold;
+    }
+    return italic ? FontStyle::Italic : FontStyle::Regular;
+}
+
+// Reads the PostScript name from the name table, or returns an empty string without one.
+[[nodiscard]] std::string ReadPostScriptName(std::ifstream& file, uint64_t nameTableOffset)
+{
+    constexpr size_t NameRecordSize = 12;
+    constexpr uint32_t PostScriptNameId = 6;
+    constexpr uint32_t MacintoshPlatformId = 1;
+    constexpr size_t MaxNameLength = 256;
+
+    std::string postScriptName;
+    std::array<uint8_t, 6> nameHeader;
+    if ((nameTableOffset == 0) || !ReadAt(file, nameTableOffset, nameHeader))
+    {
+        return postScriptName;
+    }
+    const uint64_t stringStorageOffset = nameTableOffset + ReadBigEndian16(nameHeader.data() + 4);
+    std::vector<uint8_t> nameRecords(ReadBigEndian16(nameHeader.data() + 2) * NameRecordSize);
+    if (!ReadAt(file, nameTableOffset + nameHeader.size(), nameRecords))
+    {
+        return postScriptName;
+    }
+    for (size_t offset = 0; offset < nameRecords.size(); offset += NameRecordSize)
+    {
+        const uint8_t* record = nameRecords.data() + offset;
+        if (ReadBigEndian16(record + 6) != PostScriptNameId)
+        {
+            continue;
+        }
+        std::vector<uint8_t> name(std::min<size_t>(ReadBigEndian16(record + 8), MaxNameLength));
+        if (!ReadAt(file, stringStorageOffset + ReadBigEndian16(record + 10), name))
+        {
+            continue;
+        }
+        // PostScript names are ASCII, stored as single bytes on the Macintosh platform and
+        // as UTF-16BE on the others.
+        const size_t bytesPerCharacter = (ReadBigEndian16(record) == MacintoshPlatformId) ? 1 : 2;
+        for (size_t index = bytesPerCharacter - 1; index < name.size(); index += bytesPerCharacter)
+        {
+            postScriptName.push_back(static_cast<char>(name[index]));
+        }
+        break;
+    }
+    return postScriptName;
+}
+
+// Returns the index of the first face of the file that Dear ImGui can load, is of the style,
+// and has the PostScript name if one is given. A face that cannot be read is passed over.
+[[nodiscard]] std::optional<uint32_t> FindFaceIndex(
+    const rad::FilePath& path, std::string_view postScriptName, FontStyle style)
+{
+    std::optional<FontFileStream> file = OpenFontFile(path);
     if (!file)
     {
         return std::nullopt;
     }
     for (uint32_t faceIndex = 0; faceIndex < file->faceOffsets.size(); ++faceIndex)
     {
-        const std::optional<FaceInfo> info =
-            ReadFaceInfo(file->stream, file->size, file->faceOffsets[faceIndex]);
-        if (!info)
+        const std::optional<FaceTables> tables = ReadFaceTables(*file, faceIndex);
+        if (!tables || !tables->isLoadable ||
+            (ReadFaceStyle(file->stream, tables->os2TableOffset) != style))
         {
-            return std::nullopt;
+            continue;
         }
-        if ((postScriptName.empty() || (info->postScriptName == postScriptName)) &&
-            info->isLoadable && (info->traits == traits))
+        if (postScriptName.empty() ||
+            (ReadPostScriptName(file->stream, tables->nameTableOffset) == postScriptName))
         {
             return faceIndex;
         }
@@ -744,14 +464,14 @@ struct FontFile
 }
 
 // Returns why Dear ImGui cannot load the face, or nullptr if it can.
-[[nodiscard]] const char* GetFaceError(const FontFace& face)
+[[nodiscard]] const char* GetFontFaceError(const FontFace& face)
 {
     std::error_code error;
     if (!std::filesystem::is_regular_file(face.path, error))
     {
         return "the file does not exist";
     }
-    std::optional<FontFile> file = OpenFontFile(face.path);
+    std::optional<FontFileStream> file = OpenFontFile(face.path);
     if (!file)
     {
         return "the file cannot be read";
@@ -760,62 +480,35 @@ struct FontFile
     {
         return "the file has no face with that index";
     }
-    const std::optional<FaceInfo> info =
-        ReadFaceInfo(file->stream, file->size, file->faceOffsets[face.faceIndex]);
-    if (!info || !info->isLoadable)
+    const std::optional<FaceTables> tables = ReadFaceTables(*file, face.faceIndex);
+    if (!tables || !tables->isLoadable)
     {
         return "it is not a complete TrueType or CFF font";
     }
     return nullptr;
 }
 
-using FontFilter = std::function<bool(const FontFace&)>;
-
-// Returns the face of the file at the path, if it has one that is accepted.
-[[nodiscard]] std::optional<FontFace> FindFileAt(
-    rad::FilePath path, std::string_view postScriptName, FaceTraits traits,
-    const FontFilter& filter)
+// Returns the path a file's bytes are kept under: absolute and normalized, so that different
+// spellings of a path name the same bytes.
+[[nodiscard]] rad::FilePath MakeFontDataKey(const rad::FilePath& path)
 {
     std::error_code error;
-    if (!std::filesystem::is_regular_file(path, error))
+    rad::FilePath key = std::filesystem::weakly_canonical(path, error);
+    if (!error)
     {
-        return std::nullopt;
+        return key;
     }
-    const std::optional<uint32_t> faceIndex = FindFace(path, postScriptName, traits);
-    if (!faceIndex)
-    {
-        return std::nullopt;
-    }
-    FontFace face{std::move(path), *faceIndex};
-    return (!filter || filter(face)) ? std::optional<FontFace>(std::move(face)) : std::nullopt;
-}
-
-// Returns the file's face from the first directory where it has one that is accepted. An
-// absolute path is looked up as it is.
-[[nodiscard]] std::optional<FontFace> FindFile(
-    std::span<const rad::FilePath> directories, const rad::FilePath& fileName,
-    std::string_view postScriptName, FaceTraits traits, const FontFilter& filter)
-{
-    if (fileName.is_absolute())
-    {
-        return FindFileAt(fileName, postScriptName, traits, filter);
-    }
-    for (const rad::FilePath& directory : directories)
-    {
-        if (std::optional<FontFace> face =
-                FindFileAt(directory / fileName, postScriptName, traits, filter))
-        {
-            return face;
-        }
-    }
-    return std::nullopt;
+    key = std::filesystem::absolute(path, error);
+    return error ? path : key.lexically_normal();
 }
 
 // Returns the bytes of the file, which are read on first use and kept, or nullptr if the
 // file cannot be read.
-[[nodiscard]] const std::vector<uint8_t>* LoadFileData(FontFiles& files, const rad::FilePath& path)
+[[nodiscard]] const std::vector<uint8_t>* LoadFontData(
+    FontDataMap& fontData, const rad::FilePath& path)
 {
-    if (const auto found = files.find(path); found != files.end())
+    rad::FilePath key = MakeFontDataKey(path);
+    if (const auto found = fontData.find(key); found != fontData.end())
     {
         return &found->second;
     }
@@ -833,36 +526,27 @@ using FontFilter = std::function<bool(const FontFace&)>;
     {
         return nullptr;
     }
-    return &files.emplace(path, std::move(bytes)).first->second;
+    return &fontData.emplace(std::move(key), std::move(bytes)).first->second;
 }
 
-// Adds the face to the atlas, merging it into the font added before with merge. With files,
-// the file's bytes are taken from there if present, and with keepFile read and kept there
-// first, so that later fonts share them; otherwise the atlas reads the file for itself.
-[[nodiscard]] ImFont* AddFaceToAtlas(
-    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels, FontFiles* files,
-    bool keepFile)
+// Returns the bytes of the file if they are kept, or nullptr.
+[[nodiscard]] const std::vector<uint8_t>* FindFontData(
+    const FontDataMap& fontData, const rad::FilePath& path)
+{
+    const auto found = fontData.find(MakeFontDataKey(path));
+    return (found != fontData.end()) ? &found->second : nullptr;
+}
+
+// Adds the face to the atlas as one font source, merged into the font added before with
+// merge. The atlas reads the given bytes of the file, which must outlive it, or without them
+// reads the file into memory of its own.
+[[nodiscard]] ImFont* AddFontSource(
+    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels,
+    const std::vector<uint8_t>* data)
 {
     ImFontConfig config;
     config.FontNo = face.faceIndex;
     config.MergeMode = merge;
-
-    const std::vector<uint8_t>* data = nullptr;
-    if (files != nullptr)
-    {
-        if (keepFile)
-        {
-            data = LoadFileData(*files, face.path);
-            if (data == nullptr)
-            {
-                return nullptr;
-            }
-        }
-        else if (const auto found = files->find(face.path); found != files->end())
-        {
-            data = &found->second;
-        }
-    }
     if (data == nullptr)
     {
         const std::string path = rad::ToUtf8(face.path);
@@ -877,68 +561,43 @@ using FontFilter = std::function<bool(const FontFace&)>;
         const_cast<uint8_t*>(data->data()), static_cast<int>(data->size()), sizePixels, &config);
 }
 
-// Whether the face has a character that text in the language cannot do without.
-[[nodiscard]] bool CoversLanguage(const FontFace& face, FontLanguage language, FontFiles* files)
+// The size at which a face is loaded only to look at its glyphs.
+constexpr float InspectionSizePixels = 32.0f;
+
+// Loads the face into an atlas that is only used to look at its glyphs, from the kept bytes
+// of its file if there are any. Nothing is kept for a face that may be turned down.
+[[nodiscard]] ImFont* AddFontForInspection(
+    ImFontAtlas* atlas, const FontFace& face, const FontDataMap& fontData)
 {
-    ImWchar character = 'A';
+    return AddFontSource(
+        atlas, face, false, InspectionSizePixels, FindFontData(fontData, face.path));
+}
+
+// Returns characters that text in the language cannot do without. Where a language is
+// written with several kinds, there is one of each: in a monospaced font all of them share
+// one advance.
+[[nodiscard]] std::span<const ImWchar> GetSampleCharacters(FontLanguage language)
+{
+    static constexpr ImWchar EnglishSamples[] = {'i', 'W'};
+    static constexpr ImWchar SimplifiedChineseSamples[] = {0x6C49, 0x8BED};
+    static constexpr ImWchar TraditionalChineseSamples[] = {0x6F22, 0x8A9E};
+    // Hiragana, katakana, a small kana, and Han: fonts for UI text narrow the kana.
+    static constexpr ImWchar JapaneseSamples[] = {0x3042, 0x30A2, 0x3063, 0x65E5};
+    static constexpr ImWchar KoreanSamples[] = {0xD55C, 0xAC00};
     switch (language)
     {
     case FontLanguage::English:
-        break;
+        return EnglishSamples;
     case FontLanguage::SimplifiedChinese:
-        character = 0x6C49;
-        break;
+        return SimplifiedChineseSamples;
     case FontLanguage::TraditionalChinese:
-        character = 0x6F22;
-        break;
+        return TraditionalChineseSamples;
     case FontLanguage::Japanese:
-        character = 0x3042;
-        break;
+        return JapaneseSamples;
     case FontLanguage::Korean:
-        character = 0xD55C;
-        break;
+        return KoreanSamples;
     }
-
-    ImFontAtlas atlas;
-    ImFont* font = AddFaceToAtlas(&atlas, face, false, 0.0f, files, false);
-    return (font != nullptr) && font->IsGlyphInFont(character);
-}
-
-// Returns the first accepted font of the style: a preferred candidate that covers the
-// language, or else one of the fonts known to be installed with the system.
-[[nodiscard]] std::optional<FontFace> SearchFont(
-    std::span<const rad::FilePath> directories, FontLanguage language, FontSpacing spacing,
-    FontStyle style, std::span<const FontCandidate> preferredCandidates, FontFiles* files,
-    const FontFilter& filter = {})
-{
-    const FaceTraits traits = GetFaceTraits(style, language);
-    const FontFilter preferredFilter = [&](const FontFace& face)
-    { return CoversLanguage(face, language, files) && (!filter || filter(face)); };
-    for (const FontCandidate& candidate : preferredCandidates)
-    {
-        if (std::optional<FontFace> face = FindFile(
-                directories, candidate.fileName, candidate.postScriptName, traits, preferredFilter))
-        {
-            return face;
-        }
-    }
-    for (const SystemFontFamily& family : GetFamilies(language, spacing))
-    {
-        const SystemFontVariant& variant = traits.bold
-                                               ? (traits.italic ? family.boldItalic : family.bold)
-                                               : (traits.italic ? family.italic : family.regular);
-        if (variant.fileName.empty())
-        {
-            continue;
-        }
-        if (std::optional<FontFace> face = FindFile(
-                directories, rad::FilePath(variant.fileName), variant.postScriptName, traits,
-                filter))
-        {
-            return face;
-        }
-    }
-    return std::nullopt;
+    return EnglishSamples;
 }
 
 [[nodiscard]] bool IsNearlyEqual(float left, float right)
@@ -947,100 +606,209 @@ using FontFilter = std::function<bool(const FontFace&)>;
     return std::abs(left - right) <= Tolerance * std::max(std::abs(left), std::abs(right));
 }
 
-// Returns the width of the face's columns, as the advance of its Latin characters relative
-// to the font size, if they share one advance. With requireDualWidth, also only if its
-// full-width characters take exactly two columns. Font names do not guarantee either, so
-// the face is loaded to measure it.
-[[nodiscard]] std::optional<float> MeasureColumnAdvance(
-    const FontFace& face, bool requireDualWidth, FontFiles* files)
+// Whether the face has the glyphs the query asks for: the characters of the language, which
+// is only in question with checkLanguage, and one advance for them in a monospaced font.
+// Font names do not guarantee either, so the face is loaded to look, once, and only if
+// there is something to check.
+[[nodiscard]] bool HasQueriedGlyphs(
+    const FontFace& face, const FontQuery& query, bool checkLanguage, const FontDataMap& fontData)
 {
-    constexpr float MeasureSizePixels = 32.0f;
-    constexpr ImWchar FullWidthCharacter = 0x3000; // Ideographic space.
-
-    ImFontAtlas atlas;
-    ImFont* font = AddFaceToAtlas(&atlas, face, false, MeasureSizePixels, files, false);
-    if ((font == nullptr) || !font->IsGlyphInFont('i') || !font->IsGlyphInFont('W'))
+    const bool monospaced = (query.spacing == FontSpacing::Monospaced);
+    if (!checkLanguage && !monospaced)
     {
-        return std::nullopt;
+        return true;
     }
-    ImFontBaked* baked = font->GetFontBaked(MeasureSizePixels);
+    ImFontAtlas atlas;
+    ImFont* font = AddFontForInspection(&atlas, face, fontData);
+    if (font == nullptr)
+    {
+        return false;
+    }
+    const std::span<const ImWchar> samples = GetSampleCharacters(query.language);
+    if (!std::ranges::all_of(
+            samples, [font](ImWchar character) { return font->IsGlyphInFont(character); }))
+    {
+        return false;
+    }
+    if (!monospaced)
+    {
+        return true;
+    }
+    ImFontBaked* baked = font->GetFontBaked(InspectionSizePixels);
     if (baked == nullptr)
     {
-        return std::nullopt;
+        return false;
     }
-    const float columnAdvance = baked->GetCharAdvance('W');
-    if (!IsNearlyEqual(baked->GetCharAdvance('i'), columnAdvance))
-    {
-        return std::nullopt;
-    }
-    if (requireDualWidth &&
-        (!font->IsGlyphInFont(FullWidthCharacter) ||
-         !IsNearlyEqual(baked->GetCharAdvance(FullWidthCharacter), 2.0f * columnAdvance)))
-    {
-        return std::nullopt;
-    }
-    return columnAdvance / MeasureSizePixels;
+    const float advance = baked->GetCharAdvance(samples.front());
+    return std::ranges::all_of(
+        samples, [baked, advance](ImWchar character)
+        { return IsNearlyEqual(baked->GetCharAdvance(character), advance); });
 }
 
-// Adds the face found for the language to the atlas, merging it into the font added before
-// with merge.
-[[nodiscard]] ImFont* AddFace(
-    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels, FontLanguage language,
-    FontFiles* files)
+// Returns the face of the file at the path that answers the query, if it has one.
+[[nodiscard]] std::optional<FontFace> FindFontFaceAt(
+    rad::FilePath path, std::string_view postScriptName, const FontQuery& query, bool checkLanguage,
+    const FontDataMap& fontData)
+{
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error))
+    {
+        return std::nullopt;
+    }
+    const std::optional<uint32_t> faceIndex =
+        FindFaceIndex(path, postScriptName, GetFaceStyle(query.style, query.language));
+    if (!faceIndex)
+    {
+        return std::nullopt;
+    }
+    FontFace face{std::move(path), *faceIndex};
+    return HasQueriedGlyphs(face, query, checkLanguage, fontData)
+               ? std::optional<FontFace>(std::move(face))
+               : std::nullopt;
+}
+
+// Returns the file's face from the first directory where it has one that answers the query.
+// An absolute path is looked up as it is.
+[[nodiscard]] std::optional<FontFace> FindFontFaceInDirectories(
+    const rad::FilePath& fileName, std::string_view postScriptName,
+    std::span<const rad::FilePath> directories, const FontQuery& query, bool checkLanguage,
+    const FontDataMap& fontData)
+{
+    if (fileName.is_absolute())
+    {
+        return FindFontFaceAt(fileName, postScriptName, query, checkLanguage, fontData);
+    }
+    for (const rad::FilePath& directory : directories)
+    {
+        if (std::optional<FontFace> face = FindFontFaceAt(
+                directory / fileName, postScriptName, query, checkLanguage, fontData))
+        {
+            return face;
+        }
+    }
+    return std::nullopt;
+}
+
+// Returns the first font that answers the query: a preferred candidate, or else one of the
+// fonts known to be installed with the system.
+[[nodiscard]] std::optional<FontFace> SelectFontFace(
+    const FontQuery& query, std::span<const FontCandidate> preferredCandidates,
+    std::span<const rad::FilePath> directories, const FontDataMap& fontData)
+{
+    // A candidate is listed for any language, so it must be checked to have this one's
+    // characters; system fonts are listed by language.
+    for (const FontCandidate& candidate : preferredCandidates)
+    {
+        if (std::optional<FontFace> face = FindFontFaceInDirectories(
+                candidate.fileName, candidate.postScriptName, directories, query, true, fontData))
+        {
+            return face;
+        }
+    }
+    const FontStyle faceStyle = GetFaceStyle(query.style, query.language);
+    for (const SystemFontFamily& family : GetSystemFontFamilies(query.language, query.spacing))
+    {
+        const SystemFontVariant& variant = GetVariant(family, faceStyle);
+        if (variant.fileName.empty())
+        {
+            continue;
+        }
+        if (std::optional<FontFace> face = FindFontFaceInDirectories(
+                rad::FilePath(variant.fileName), variant.postScriptName, directories, query, false,
+                fontData))
+        {
+            return face;
+        }
+    }
+    return std::nullopt;
+}
+
+// Adds the face to the atlas for use, merged into the font added before with merge, and logs
+// the outcome; language tells what the face was chosen for, if for one. The file's bytes are
+// read and kept in fontData, so that later fonts share them.
+[[nodiscard]] ImFont* AddFontFace(
+    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels,
+    std::optional<FontLanguage> language, FontDataMap& fontData)
 {
     const std::string path = rad::ToUtf8(face.path);
-    ImFont* font = AddFaceToAtlas(atlas, face, merge, sizePixels, files, true);
+    const std::vector<uint8_t>* data = LoadFontData(fontData, face.path);
+    ImFont* font =
+        (data != nullptr) ? AddFontSource(atlas, face, merge, sizePixels, data) : nullptr;
     if (font == nullptr)
     {
         SD_LOG(err, "Failed to load font '{}' (face {})", path, face.faceIndex);
         return nullptr;
     }
-    SD_LOG(
-        info, "Using font '{}' (face {}) for {} text", path, face.faceIndex,
-        GetLanguageName(language));
+    if (language)
+    {
+        SD_LOG(
+            info, "Using font '{}' (face {}) for {} text", path, face.faceIndex,
+            GetLanguageName(*language));
+    }
+    else
+    {
+        SD_LOG(info, "Using font '{}' (face {})", path, face.faceIndex);
+    }
     return font;
 }
 
 // English first, then the other languages by priority, each listed once.
 [[nodiscard]] std::vector<FontLanguage> GetLanguageOrder(rad::Span<const FontLanguage> languages)
 {
-    std::vector<FontLanguage> order{FontLanguage::English};
+    std::vector<FontLanguage> orderedLanguages{FontLanguage::English};
     for (const FontLanguage language : languages)
     {
-        if (std::ranges::find(order, language) == order.end())
+        if (std::ranges::find(orderedLanguages, language) == orderedLanguages.end())
         {
-            order.push_back(language);
+            orderedLanguages.push_back(language);
         }
     }
-    return order;
+    return orderedLanguages;
 }
 
-ImFont* AddProportionalFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
-    std::span<const rad::FilePath> directories, FontFiles* files)
+} // namespace
+
+std::optional<FontFace> FontLibrary::FindFont(
+    FontLanguage language, FontSpacing spacing, FontStyle style,
+    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
 {
+    return SelectFontFace(
+        {language, spacing, style}, candidates, ListDirectories(directories), m_fontData);
+}
+
+ImFont* FontLibrary::AddFonts(
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
+{
+    assert(atlas != nullptr);
+    const bool monospaced = (options.spacing == FontSpacing::Monospaced);
+    const std::vector<rad::FilePath> directories = ListDirectories(options.directories);
     std::vector<rad::FilePath> addedFiles;
     ImFont* font = nullptr;
     for (const FontLanguage language : GetLanguageOrder(languages))
     {
-        const std::optional<FontFace> face = SearchFont(
-            directories, language, FontSpacing::Proportional, options.style, options.candidates,
-            files);
+        // The Latin characters in fonts of the other languages are proportional, so a
+        // monospaced font is not made without the English one.
+        if (monospaced && (font == nullptr) && (language != FontLanguage::English))
+        {
+            break;
+        }
+        const std::optional<FontFace> face = SelectFontFace(
+            {language, options.spacing, options.style}, options.candidates, directories,
+            m_fontData);
         if (!face)
         {
             SD_LOG(
-                warn, "No usable {} font found for {} text", GetStyleName(options.style),
-                GetLanguageName(language));
+                warn, "No usable {} {}font found for {} text", GetStyleName(options.style),
+                monospaced ? "monospace " : "", GetLanguageName(language));
             continue;
         }
-        // The regional faces of one file share a glyph set, so another face would only add
-        // memory.
+        // The faces of one file share a glyph set, so another face would only add memory.
         if (std::ranges::find(addedFiles, face->path) != addedFiles.end())
         {
             continue;
         }
-        if (ImFont* added =
-                AddFace(atlas, *face, font != nullptr, options.sizePixels, language, files))
+        if (ImFont* added = AddFontFace(
+                atlas, *face, font != nullptr, options.sizePixels, language, m_fontData))
         {
             font = added;
             addedFiles.push_back(face->path);
@@ -1049,190 +817,26 @@ ImFont* AddProportionalFonts(
     return font;
 }
 
-// Columns only stay aligned within one design, so a dual-width font of the first language
-// also provides the Latin characters; otherwise the English monospace font does. Each
-// language is then merged from a dual-width font with the same columns, or else from its
-// proportional font, which leaves that language's characters out of the column grid.
-ImFont* AddMonospaceFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
-    std::span<const rad::FilePath> directories, FontFiles* files)
-{
-    const std::vector<FontLanguage> order = GetLanguageOrder(languages);
-    const auto search =
-        [&](FontLanguage language, FontSpacing spacing, const FontFilter& filter = {})
-    {
-        return SearchFont(
-            directories, language, spacing, options.style, options.candidates, files, filter);
-    };
-
-    float columnAdvance = 0.0f;
-    const auto measureColumns = [&columnAdvance, files](bool requireDualWidth)
-    {
-        return [&columnAdvance, files, requireDualWidth](const FontFace& candidate)
-        {
-            const std::optional<float> advance =
-                MeasureColumnAdvance(candidate, requireDualWidth, files);
-            columnAdvance = advance.value_or(columnAdvance);
-            return advance.has_value();
-        };
-    };
-    FontLanguage baseLanguage = FontLanguage::English;
-    std::optional<FontFace> baseFace;
-    if (order.size() > 1)
-    {
-        baseLanguage = order[1];
-        baseFace = search(baseLanguage, FontSpacing::Monospaced, measureColumns(true));
-    }
-    if (!baseFace)
-    {
-        baseLanguage = FontLanguage::English;
-        baseFace = search(baseLanguage, FontSpacing::Monospaced, measureColumns(false));
-    }
-    if (!baseFace)
-    {
-        SD_LOG(warn, "No usable {} monospace font found", GetStyleName(options.style));
-        return nullptr;
-    }
-    ImFont* font = AddFace(atlas, *baseFace, false, options.sizePixels, baseLanguage, files);
-    if (font == nullptr)
-    {
-        return nullptr;
-    }
-
-    std::vector<rad::FilePath> addedFiles{baseFace->path};
-    for (const FontLanguage language : order)
-    {
-        if ((language == FontLanguage::English) || (language == baseLanguage))
-        {
-            continue;
-        }
-        std::optional<FontFace> face = search(
-            language, FontSpacing::Monospaced,
-            [&](const FontFace& candidate)
-            {
-                const std::optional<float> advance = MeasureColumnAdvance(candidate, true, files);
-                return advance && IsNearlyEqual(*advance, columnAdvance);
-            });
-        if (!face)
-        {
-            face = search(language, FontSpacing::Proportional);
-            if (!face)
-            {
-                SD_LOG(
-                    warn, "No usable {} font found for {} text", GetStyleName(options.style),
-                    GetLanguageName(language));
-                continue;
-            }
-            SD_LOG(
-                warn,
-                "No monospace font with matching columns found for {} text; its "
-                "characters will not be two columns wide",
-                GetLanguageName(language));
-        }
-        if (std::ranges::find(addedFiles, face->path) != addedFiles.end())
-        {
-            continue;
-        }
-        if (AddFace(atlas, *face, true, options.sizePixels, language, files) != nullptr)
-        {
-            addedFiles.push_back(face->path);
-        }
-    }
-    return font;
-}
-
-[[nodiscard]] std::optional<FontFace> FindFontIn(
-    FontLanguage language, FontSpacing spacing, FontStyle style,
-    std::span<const FontCandidate> candidates, std::span<const rad::FilePath> directories,
-    FontFiles* files)
-{
-    FontFilter filter;
-    if (spacing == FontSpacing::Monospaced)
-    {
-        filter = [language, files](const FontFace& face)
-        {
-            return MeasureColumnAdvance(face, language != FontLanguage::English, files).has_value();
-        };
-    }
-    return SearchFont(directories, language, spacing, style, candidates, files, filter);
-}
-
-ImFont* AddFontsTo(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
-    std::span<const rad::FilePath> directories, FontFiles* files)
-{
-    assert(atlas != nullptr);
-    return (options.spacing == FontSpacing::Monospaced)
-               ? AddMonospaceFonts(atlas, languages, options, directories, files)
-               : AddProportionalFonts(atlas, languages, options, directories, files);
-}
-
-ImFont* MergeFontsTo(
-    ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels, FontFiles* files)
+ImFont* FontLibrary::MergeFonts(
+    ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
 {
     assert(atlas != nullptr);
     ImFont* font = nullptr;
     for (const FontFace& face : faces)
     {
         const std::string path = rad::ToUtf8(face.path);
-        if (const char* faceError = GetFaceError(face))
+        if (const char* faceError = GetFontFaceError(face))
         {
             SD_LOG(err, "Cannot load font '{}' (face {}): {}", path, face.faceIndex, faceError);
             continue;
         }
-        ImFont* added = AddFaceToAtlas(atlas, face, font != nullptr, sizePixels, files, true);
-        if (added == nullptr)
+        if (ImFont* added =
+                AddFontFace(atlas, face, font != nullptr, sizePixels, std::nullopt, m_fontData))
         {
-            SD_LOG(err, "Failed to load font '{}' (face {})", path, face.faceIndex);
-            continue;
+            font = added;
         }
-        font = added;
-        SD_LOG(info, "Using font '{}' (face {})", path, face.faceIndex);
     }
     return font;
-}
-
-} // namespace
-
-std::optional<FontFace> FindFont(
-    FontLanguage language, FontSpacing spacing, FontStyle style,
-    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
-{
-    return FindFontIn(
-        language, spacing, style, candidates,
-        ListFontDirectories(directories, ListSystemFontDirectories()), nullptr);
-}
-
-ImFont* AddFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
-{
-    return AddFontsTo(
-        atlas, languages, options,
-        ListFontDirectories(options.directories, ListSystemFontDirectories()), nullptr);
-}
-
-ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
-{
-    return MergeFontsTo(atlas, faces, sizePixels, nullptr);
-}
-
-std::optional<FontFace> FontLibrary::FindFont(
-    FontLanguage language, FontSpacing spacing, FontStyle style,
-    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
-{
-    return FindFontIn(language, spacing, style, candidates, ListDirectories(directories), &m_files);
-}
-
-ImFont* FontLibrary::AddFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
-{
-    return AddFontsTo(atlas, languages, options, ListDirectories(options.directories), &m_files);
-}
-
-ImFont* FontLibrary::MergeFonts(
-    ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
-{
-    return MergeFontsTo(atlas, faces, sizePixels, &m_files);
 }
 
 std::vector<rad::FilePath> FontLibrary::ListDirectories(

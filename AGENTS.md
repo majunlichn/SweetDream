@@ -32,12 +32,22 @@ See [README.md](README.md) for project goals, features, and build requirements.
 - Follow adjacent code: Allman braces, four-space indentation, and existing include order.
 - Use the `sd` namespace, PascalCase types/functions, `m_` members, `#pragma once`,
   `[[nodiscard]]` where appropriate, and closing namespace/class comments.
-- Name variables for what they represent. Avoid shortening names if it obscures their meaning.
+- Name variables, functions, and types for what they represent: concise, precise, and fitting.
+  Avoid shortening names if it obscures their meaning. Review names when the code around
+  them changes, and rename those that no longer fit or are easily confused with others.
 - Preserve RAII and explicit ownership; follow existing `rad::Ref`/`rad::RefCounted` patterns
   for shared framework resources.
 - Reuse radcpp utilities and existing Vulkan/shader helpers before adding new abstractions.
 - Preserve error propagation and diagnostics; do not silently ignore failures.
 - Keep compiler flags and platform defines in CMake rather than per-file workarounds.
+
+## Implementation
+
+- Simplify as the code evolves: when a change makes existing logic redundant or more complex
+  than it needs to be, simplify it, and merge logic that has become duplicated.
+- Keep implementations natural and direct. When one turns complicated or contorted because
+  of an unreasonable requirement, conflicting conditions, or missing information, stop and
+  discuss it instead of working around it in code.
 
 ## Documentation
 

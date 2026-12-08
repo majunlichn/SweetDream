@@ -46,7 +46,7 @@ public:
     [[nodiscard]] ImGuiStyle& GetStyle() const;
 
     // Adds one font covering English and the given languages to this context's atlas, as
-    // sd::AddFonts does. The first font added becomes the default; ImGui embeds a default
+    // FontLibrary::AddFonts does. The first font added becomes the default; ImGui embeds a default
     // font if none are added. Font files are shared between the fonts added here.
     ImFont* AddFonts(rad::Span<const FontLanguage> languages = {}, const FontOptions& options = {});
     // For FindFont and MergeFonts with GetIO().Fonts, sharing font files with AddFonts. The
