@@ -272,16 +272,14 @@ protected:
             sd::FontLanguage::Japanese,
             sd::FontLanguage::Korean,
         };
-        ImFontAtlas* fontAtlas = m_gui.GetIO().Fonts;
-        sd::AddFonts(fontAtlas, FontLanguages);
+        m_gui.AddFonts(FontLanguages);
         m_viewerFonts.monospace =
-            sd::AddFonts(fontAtlas, FontLanguages, {.spacing = sd::FontSpacing::Monospaced});
+            m_gui.AddFonts(FontLanguages, {.spacing = sd::FontSpacing::Monospaced});
         // One language keeps the memory of the styles shown in the font viewer small.
         constexpr sd::FontLanguage Chinese = sd::FontLanguage::SimplifiedChinese;
-        m_viewerFonts.bold = sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::Bold});
-        m_viewerFonts.italic = sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::Italic});
-        m_viewerFonts.boldItalic =
-            sd::AddFonts(fontAtlas, Chinese, {.style = sd::FontStyle::BoldItalic});
+        m_viewerFonts.bold = m_gui.AddFonts(Chinese, {.style = sd::FontStyle::Bold});
+        m_viewerFonts.italic = m_gui.AddFonts(Chinese, {.style = sd::FontStyle::Italic});
+        m_viewerFonts.boldItalic = m_gui.AddFonts(Chinese, {.style = sd::FontStyle::BoldItalic});
         SD_LOG(info, "Press F1 to show/hide the ImGui demo window");
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
         SD_LOG(info, "Press F3 to show/hide the font viewer");

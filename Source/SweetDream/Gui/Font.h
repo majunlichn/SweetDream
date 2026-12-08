@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -121,8 +122,8 @@ struct FontOptions
 // Dear ImGui uses the first font of an atlas by default, so on an atlas without fonts the
 // result replaces the embedded default font; otherwise select it with ImGuiIO::FontDefault
 // or ImGui::PushFont. Glyphs are rasterized on demand, but each font file stays in memory
-// (10-20 MB per CJK font), and each call loads its files again rather than sharing them
-// with earlier fonts.
+// (10-20 MB per CJK font), and each call loads its files again; use a FontLibrary to share
+// them between fonts.
 ImFont* AddFonts(
     ImFontAtlas* atlas, rad::Span<const FontLanguage> languages = {},
     const FontOptions& options = {});
@@ -148,5 +149,56 @@ ImFont* AddFonts(
 // the font, or nullptr with the atlas unchanged if none could be added. Nothing is measured:
 // the faces decide whether columns align.
 ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels = 0.0f);
+
+// Finds and adds fonts as the functions above do, and keeps what they load, for an
+// application that adds several fonts:
+// - A font file is read once and shared by the fonts made from it. The fonts of different
+//   spacings and styles mostly merge the same Chinese, Japanese, and Korean files, which
+//   would otherwise be loaded again for each font.
+// - The system font directories are listed once.
+//
+// The atlases keep using the font data, so the library must outlive every atlas it added
+// fonts to. VulkanGuiContext owns one for its atlas; see VulkanGuiContext::AddFonts.
+//
+//     sd::FontLibrary fonts;
+//     ImFont* font = fonts.AddFonts(atlas, {SimplifiedChinese, Japanese});
+//     ImFont* bold = fonts.AddFonts(atlas, {SimplifiedChinese, Japanese}, {.style = Bold});
+//     ImFont* code = fonts.AddFonts(atlas, {SimplifiedChinese}, {.spacing = Monospaced});
+class FontLibrary
+{
+public:
+    FontLibrary() = default;
+
+    FontLibrary(const FontLibrary&) = delete;
+    FontLibrary& operator=(const FontLibrary&) = delete;
+    FontLibrary(FontLibrary&&) = delete;
+    FontLibrary& operator=(FontLibrary&&) = delete;
+
+    // Same as sd::FindFont.
+    [[nodiscard]] std::optional<FontFace> FindFont(
+        FontLanguage language = FontLanguage::English,
+        FontSpacing spacing = FontSpacing::Proportional, FontStyle style = FontStyle::Regular,
+        rad::Span<const FontCandidate> candidates = {},
+        rad::Span<const rad::FilePath> directories = {});
+
+    // Same as sd::AddFonts and sd::MergeFonts, sharing the font files with fonts added
+    // before.
+    ImFont* AddFonts(
+        ImFontAtlas* atlas, rad::Span<const FontLanguage> languages = {},
+        const FontOptions& options = {});
+    ImFont* MergeFonts(
+        ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels = 0.0f);
+
+private:
+    [[nodiscard]] std::vector<rad::FilePath> ListDirectories(
+        rad::Span<const rad::FilePath> preferredDirectories);
+
+    // The bytes of the font files in use by path, shared by every font made from them. Dear
+    // ImGui reads them for as long as the atlas exists; the entries of a map stay where
+    // they are.
+    std::map<rad::FilePath, std::vector<uint8_t>> m_files;
+    // The system font directories, listed on first use.
+    std::vector<rad::FilePath> m_systemDirectories;
+}; // class FontLibrary
 
 } // namespace sd

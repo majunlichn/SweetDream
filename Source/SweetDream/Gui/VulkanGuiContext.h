@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SweetDream/GPU/Vulkan/VulkanCommon.h>
+#include <SweetDream/Gui/Font.h>
 
 #include <imgui.h>
 
@@ -44,7 +45,14 @@ public:
     [[nodiscard]] ImGuiIO& GetIO() const;
     [[nodiscard]] ImGuiStyle& GetStyle() const;
 
-    // Optional; ImGui embeds a default font if none are added.
+    // Adds one font covering English and the given languages to this context's atlas, as
+    // sd::AddFonts does. The first font added becomes the default; ImGui embeds a default
+    // font if none are added. Font files are shared between the fonts added here.
+    ImFont* AddFonts(rad::Span<const FontLanguage> languages = {}, const FontOptions& options = {});
+    // For FindFont and MergeFonts with GetIO().Fonts, sharing font files with AddFonts. The
+    // library is kept for the lifetime of this object, beyond Shutdown().
+    [[nodiscard]] FontLibrary& GetFontLibrary() noexcept { return m_fontLibrary; }
+
     ImFont* AddFontFromFileTTF(
         const char* filename, float sizePixels = 0.0f, const ImFontConfig* fontCfg = nullptr,
         const ImWchar* glyphRanges = nullptr);
@@ -75,6 +83,8 @@ private:
     VulkanWindow* m_window = nullptr;
     ImGuiContext* m_imgui = nullptr;
     ImPlotContext* m_implot = nullptr;
+    // Holds the font data the atlas of m_imgui reads; Shutdown() destroys that atlas first.
+    FontLibrary m_fontLibrary;
     rad::Ref<VulkanDescriptorPool> m_descriptorPool;
     vk::Format m_colorFormat = vk::Format::eUndefined;
 }; // class VulkanGuiContext

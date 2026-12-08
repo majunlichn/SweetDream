@@ -7,9 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <climits>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,6 +27,9 @@ namespace sd
 {
 namespace
 {
+
+// The bytes of font files by path, as a FontLibrary keeps them.
+using FontFiles = std::map<rad::FilePath, std::vector<uint8_t>>;
 
 // One file and face of a system font; an empty fileName means the font has no such style.
 struct SystemFontVariant
@@ -425,15 +431,9 @@ void AppendEnvironmentDirectory(
 
 #endif
 
-// Lists the preferred directories followed by the system and user font directories,
-// including nested ones: Linux distributions group fonts into per-package subdirectories
-// whose names differ between distributions.
-[[nodiscard]] std::vector<rad::FilePath> GetFontDirectories(
-    std::span<const rad::FilePath> preferredDirectories)
+[[nodiscard]] std::vector<rad::FilePath> GetSystemFontRoots()
 {
-    namespace fs = std::filesystem;
-    std::error_code error;
-    std::vector<rad::FilePath> roots(preferredDirectories.begin(), preferredDirectories.end());
+    std::vector<rad::FilePath> roots;
 #if defined(_WIN32)
     AppendWindowsFontDirectories(roots);
 #elif defined(__APPLE__)
@@ -441,8 +441,9 @@ void AppendEnvironmentDirectory(
     roots.emplace_back("/Library/Fonts");
     AppendEnvironmentDirectory(roots, "HOME", "Library/Fonts");
     // Newer releases keep some system fonts, such as PingFang, in downloadable font assets.
-    for (fs::directory_iterator it("/System/Library/AssetsV2", error), end; !error && (it != end);
-         it.increment(error))
+    std::error_code error;
+    for (std::filesystem::directory_iterator it("/System/Library/AssetsV2", error), end;
+         !error && (it != end); it.increment(error))
     {
         if (it->path().filename().string().starts_with("com_apple_MobileAsset_Font"))
         {
@@ -462,13 +463,20 @@ void AppendEnvironmentDirectory(
     roots.emplace_back("/usr/local/share/fonts");
     roots.emplace_back("/usr/share/fonts");
 #endif
+    return roots;
+}
 
-    // Deep enough for the layouts above, and bounds traversal through symlink cycles.
+// Appends the roots that exist and the directories nested in them: Linux distributions
+// group fonts into per-package subdirectories whose names differ between distributions.
+void AppendNestedDirectories(
+    std::vector<rad::FilePath>& directories, std::span<const rad::FilePath> roots)
+{
+    namespace fs = std::filesystem;
+    // Deep enough for the system font layouts, and bounds traversal through symlink cycles.
     constexpr int MaxNestingDepth = 3;
-    std::vector<rad::FilePath> directories;
     for (const rad::FilePath& root : roots)
     {
-        error.clear();
+        std::error_code error;
         if (!fs::is_directory(root, error))
         {
             continue;
@@ -491,6 +499,23 @@ void AppendEnvironmentDirectory(
             }
         }
     }
+}
+
+[[nodiscard]] std::vector<rad::FilePath> ListSystemFontDirectories()
+{
+    std::vector<rad::FilePath> directories;
+    AppendNestedDirectories(directories, GetSystemFontRoots());
+    return directories;
+}
+
+// Lists the preferred directories followed by the system and user font directories.
+[[nodiscard]] std::vector<rad::FilePath> ListFontDirectories(
+    std::span<const rad::FilePath> preferredDirectories,
+    std::span<const rad::FilePath> systemDirectories)
+{
+    std::vector<rad::FilePath> directories;
+    AppendNestedDirectories(directories, preferredDirectories);
+    directories.insert(directories.end(), systemDirectories.begin(), systemDirectories.end());
     return directories;
 }
 
@@ -786,8 +811,74 @@ using FontFilter = std::function<bool(const FontFace&)>;
     return std::nullopt;
 }
 
+// Returns the bytes of the file, which are read on first use and kept, or nullptr if the
+// file cannot be read.
+[[nodiscard]] const std::vector<uint8_t>* LoadFileData(FontFiles& files, const rad::FilePath& path)
+{
+    if (const auto found = files.find(path); found != files.end())
+    {
+        return &found->second;
+    }
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = file ? static_cast<std::streamoff>(file.tellg()) : 0;
+    // Dear ImGui takes the size as an int.
+    if ((size <= 0) || (size > INT_MAX))
+    {
+        return nullptr;
+    }
+    std::vector<uint8_t> bytes(static_cast<size_t>(size));
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), size);
+    if (file.gcount() != size)
+    {
+        return nullptr;
+    }
+    return &files.emplace(path, std::move(bytes)).first->second;
+}
+
+// Adds the face to the atlas, merging it into the font added before with merge. With files,
+// the file's bytes are taken from there if present, and with keepFile read and kept there
+// first, so that later fonts share them; otherwise the atlas reads the file for itself.
+[[nodiscard]] ImFont* AddFaceToAtlas(
+    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels, FontFiles* files,
+    bool keepFile)
+{
+    ImFontConfig config;
+    config.FontNo = face.faceIndex;
+    config.MergeMode = merge;
+
+    const std::vector<uint8_t>* data = nullptr;
+    if (files != nullptr)
+    {
+        if (keepFile)
+        {
+            data = LoadFileData(*files, face.path);
+            if (data == nullptr)
+            {
+                return nullptr;
+            }
+        }
+        else if (const auto found = files->find(face.path); found != files->end())
+        {
+            data = &found->second;
+        }
+    }
+    if (data == nullptr)
+    {
+        const std::string path = rad::ToUtf8(face.path);
+        return atlas->AddFontFromFileTTF(path.c_str(), sizePixels, &config);
+    }
+
+    // The caller keeps the bytes, and Dear ImGui does not write to them.
+    config.FontDataOwnedByAtlas = false;
+    const std::string name = rad::ToUtf8(face.path.filename());
+    std::snprintf(config.Name, sizeof(config.Name), "%s", name.c_str());
+    return atlas->AddFontFromMemoryTTF(
+        const_cast<uint8_t*>(data->data()), static_cast<int>(data->size()), sizePixels, &config);
+}
+
 // Whether the face has a character that text in the language cannot do without.
-[[nodiscard]] bool CoversLanguage(const FontFace& face, FontLanguage language)
+[[nodiscard]] bool CoversLanguage(const FontFace& face, FontLanguage language, FontFiles* files)
 {
     ImWchar character = 'A';
     switch (language)
@@ -808,11 +899,8 @@ using FontFilter = std::function<bool(const FontFace&)>;
         break;
     }
 
-    const std::string path = rad::ToUtf8(face.path);
     ImFontAtlas atlas;
-    ImFontConfig config;
-    config.FontNo = face.faceIndex;
-    ImFont* font = atlas.AddFontFromFileTTF(path.c_str(), 0.0f, &config);
+    ImFont* font = AddFaceToAtlas(&atlas, face, false, 0.0f, files, false);
     return (font != nullptr) && font->IsGlyphInFont(character);
 }
 
@@ -820,12 +908,12 @@ using FontFilter = std::function<bool(const FontFace&)>;
 // language, or else one of the fonts known to be installed with the system.
 [[nodiscard]] std::optional<FontFace> SearchFont(
     std::span<const rad::FilePath> directories, FontLanguage language, FontSpacing spacing,
-    FontStyle style, std::span<const FontCandidate> preferredCandidates,
+    FontStyle style, std::span<const FontCandidate> preferredCandidates, FontFiles* files,
     const FontFilter& filter = {})
 {
     const FaceTraits traits = GetFaceTraits(style, language);
     const FontFilter preferredFilter = [&](const FontFace& face)
-    { return CoversLanguage(face, language) && (!filter || filter(face)); };
+    { return CoversLanguage(face, language, files) && (!filter || filter(face)); };
     for (const FontCandidate& candidate : preferredCandidates)
     {
         if (std::optional<FontFace> face = FindFile(
@@ -863,16 +951,14 @@ using FontFilter = std::function<bool(const FontFace&)>;
 // to the font size, if they share one advance. With requireDualWidth, also only if its
 // full-width characters take exactly two columns. Font names do not guarantee either, so
 // the face is loaded to measure it.
-[[nodiscard]] std::optional<float> MeasureColumnAdvance(const FontFace& face, bool requireDualWidth)
+[[nodiscard]] std::optional<float> MeasureColumnAdvance(
+    const FontFace& face, bool requireDualWidth, FontFiles* files)
 {
     constexpr float MeasureSizePixels = 32.0f;
     constexpr ImWchar FullWidthCharacter = 0x3000; // Ideographic space.
 
-    const std::string path = rad::ToUtf8(face.path);
     ImFontAtlas atlas;
-    ImFontConfig config;
-    config.FontNo = face.faceIndex;
-    ImFont* font = atlas.AddFontFromFileTTF(path.c_str(), MeasureSizePixels, &config);
+    ImFont* font = AddFaceToAtlas(&atlas, face, false, MeasureSizePixels, files, false);
     if ((font == nullptr) || !font->IsGlyphInFont('i') || !font->IsGlyphInFont('W'))
     {
         return std::nullopt;
@@ -896,15 +982,14 @@ using FontFilter = std::function<bool(const FontFace&)>;
     return columnAdvance / MeasureSizePixels;
 }
 
-// Adds the face to the atlas, merging it into the font added before if there is one.
+// Adds the face found for the language to the atlas, merging it into the font added before
+// with merge.
 [[nodiscard]] ImFont* AddFace(
-    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels, FontLanguage language)
+    ImFontAtlas* atlas, const FontFace& face, bool merge, float sizePixels, FontLanguage language,
+    FontFiles* files)
 {
     const std::string path = rad::ToUtf8(face.path);
-    ImFontConfig config;
-    config.FontNo = face.faceIndex;
-    config.MergeMode = merge;
-    ImFont* font = atlas->AddFontFromFileTTF(path.c_str(), sizePixels, &config);
+    ImFont* font = AddFaceToAtlas(atlas, face, merge, sizePixels, files, true);
     if (font == nullptr)
     {
         SD_LOG(err, "Failed to load font '{}' (face {})", path, face.faceIndex);
@@ -931,21 +1016,20 @@ using FontFilter = std::function<bool(const FontFace&)>;
 }
 
 ImFont* AddProportionalFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontStyle style, float sizePixels,
-    std::span<const FontCandidate> preferredCandidates,
-    std::span<const rad::FilePath> preferredDirectories)
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
+    std::span<const rad::FilePath> directories, FontFiles* files)
 {
-    const std::vector<rad::FilePath> directories = GetFontDirectories(preferredDirectories);
     std::vector<rad::FilePath> addedFiles;
     ImFont* font = nullptr;
     for (const FontLanguage language : GetLanguageOrder(languages))
     {
         const std::optional<FontFace> face = SearchFont(
-            directories, language, FontSpacing::Proportional, style, preferredCandidates);
+            directories, language, FontSpacing::Proportional, options.style, options.candidates,
+            files);
         if (!face)
         {
             SD_LOG(
-                warn, "No usable {} font found for {} text", GetStyleName(style),
+                warn, "No usable {} font found for {} text", GetStyleName(options.style),
                 GetLanguageName(language));
             continue;
         }
@@ -955,7 +1039,8 @@ ImFont* AddProportionalFonts(
         {
             continue;
         }
-        if (ImFont* added = AddFace(atlas, *face, font != nullptr, sizePixels, language))
+        if (ImFont* added =
+                AddFace(atlas, *face, font != nullptr, options.sizePixels, language, files))
         {
             font = added;
             addedFiles.push_back(face->path);
@@ -969,19 +1054,24 @@ ImFont* AddProportionalFonts(
 // language is then merged from a dual-width font with the same columns, or else from its
 // proportional font, which leaves that language's characters out of the column grid.
 ImFont* AddMonospaceFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, FontStyle style, float sizePixels,
-    std::span<const FontCandidate> preferredCandidates,
-    std::span<const rad::FilePath> preferredDirectories)
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
+    std::span<const rad::FilePath> directories, FontFiles* files)
 {
-    const std::vector<rad::FilePath> directories = GetFontDirectories(preferredDirectories);
     const std::vector<FontLanguage> order = GetLanguageOrder(languages);
+    const auto search =
+        [&](FontLanguage language, FontSpacing spacing, const FontFilter& filter = {})
+    {
+        return SearchFont(
+            directories, language, spacing, options.style, options.candidates, files, filter);
+    };
 
     float columnAdvance = 0.0f;
-    const auto measureColumns = [&columnAdvance](bool requireDualWidth)
+    const auto measureColumns = [&columnAdvance, files](bool requireDualWidth)
     {
-        return [&columnAdvance, requireDualWidth](const FontFace& candidate)
+        return [&columnAdvance, files, requireDualWidth](const FontFace& candidate)
         {
-            const std::optional<float> advance = MeasureColumnAdvance(candidate, requireDualWidth);
+            const std::optional<float> advance =
+                MeasureColumnAdvance(candidate, requireDualWidth, files);
             columnAdvance = advance.value_or(columnAdvance);
             return advance.has_value();
         };
@@ -991,23 +1081,19 @@ ImFont* AddMonospaceFonts(
     if (order.size() > 1)
     {
         baseLanguage = order[1];
-        baseFace = SearchFont(
-            directories, baseLanguage, FontSpacing::Monospaced, style, preferredCandidates,
-            measureColumns(true));
+        baseFace = search(baseLanguage, FontSpacing::Monospaced, measureColumns(true));
     }
     if (!baseFace)
     {
         baseLanguage = FontLanguage::English;
-        baseFace = SearchFont(
-            directories, baseLanguage, FontSpacing::Monospaced, style, preferredCandidates,
-            measureColumns(false));
+        baseFace = search(baseLanguage, FontSpacing::Monospaced, measureColumns(false));
     }
     if (!baseFace)
     {
-        SD_LOG(warn, "No usable {} monospace font found", GetStyleName(style));
+        SD_LOG(warn, "No usable {} monospace font found", GetStyleName(options.style));
         return nullptr;
     }
-    ImFont* font = AddFace(atlas, *baseFace, false, sizePixels, baseLanguage);
+    ImFont* font = AddFace(atlas, *baseFace, false, options.sizePixels, baseLanguage, files);
     if (font == nullptr)
     {
         return nullptr;
@@ -1020,21 +1106,20 @@ ImFont* AddMonospaceFonts(
         {
             continue;
         }
-        std::optional<FontFace> face = SearchFont(
-            directories, language, FontSpacing::Monospaced, style, preferredCandidates,
+        std::optional<FontFace> face = search(
+            language, FontSpacing::Monospaced,
             [&](const FontFace& candidate)
             {
-                const std::optional<float> advance = MeasureColumnAdvance(candidate, true);
+                const std::optional<float> advance = MeasureColumnAdvance(candidate, true, files);
                 return advance && IsNearlyEqual(*advance, columnAdvance);
             });
         if (!face)
         {
-            face = SearchFont(
-                directories, language, FontSpacing::Proportional, style, preferredCandidates);
+            face = search(language, FontSpacing::Proportional);
             if (!face)
             {
                 SD_LOG(
-                    warn, "No usable {} font found for {} text", GetStyleName(style),
+                    warn, "No usable {} font found for {} text", GetStyleName(options.style),
                     GetLanguageName(language));
                 continue;
             }
@@ -1048,7 +1133,7 @@ ImFont* AddMonospaceFonts(
         {
             continue;
         }
-        if (AddFace(atlas, *face, true, sizePixels, language) != nullptr)
+        if (AddFace(atlas, *face, true, options.sizePixels, language, files) != nullptr)
         {
             addedFiles.push_back(face->path);
         }
@@ -1056,36 +1141,34 @@ ImFont* AddMonospaceFonts(
     return font;
 }
 
-} // namespace
-
-std::optional<FontFace> FindFont(
+[[nodiscard]] std::optional<FontFace> FindFontIn(
     FontLanguage language, FontSpacing spacing, FontStyle style,
-    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
+    std::span<const FontCandidate> candidates, std::span<const rad::FilePath> directories,
+    FontFiles* files)
 {
     FontFilter filter;
     if (spacing == FontSpacing::Monospaced)
     {
-        filter = [language](const FontFace& face)
-        { return MeasureColumnAdvance(face, language != FontLanguage::English).has_value(); };
+        filter = [language, files](const FontFace& face)
+        {
+            return MeasureColumnAdvance(face, language != FontLanguage::English, files).has_value();
+        };
     }
-    return SearchFont(
-        GetFontDirectories(directories), language, spacing, style, candidates, filter);
+    return SearchFont(directories, language, spacing, style, candidates, files, filter);
 }
 
-ImFont* AddFonts(
-    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
+ImFont* AddFontsTo(
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options,
+    std::span<const rad::FilePath> directories, FontFiles* files)
 {
     assert(atlas != nullptr);
     return (options.spacing == FontSpacing::Monospaced)
-               ? AddMonospaceFonts(
-                     atlas, languages, options.style, options.sizePixels, options.candidates,
-                     options.directories)
-               : AddProportionalFonts(
-                     atlas, languages, options.style, options.sizePixels, options.candidates,
-                     options.directories);
+               ? AddMonospaceFonts(atlas, languages, options, directories, files)
+               : AddProportionalFonts(atlas, languages, options, directories, files);
 }
 
-ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
+ImFont* MergeFontsTo(
+    ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels, FontFiles* files)
 {
     assert(atlas != nullptr);
     ImFont* font = nullptr;
@@ -1097,10 +1180,7 @@ ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float si
             SD_LOG(err, "Cannot load font '{}' (face {}): {}", path, face.faceIndex, faceError);
             continue;
         }
-        ImFontConfig config;
-        config.FontNo = face.faceIndex;
-        config.MergeMode = (font != nullptr);
-        ImFont* added = atlas->AddFontFromFileTTF(path.c_str(), sizePixels, &config);
+        ImFont* added = AddFaceToAtlas(atlas, face, font != nullptr, sizePixels, files, true);
         if (added == nullptr)
         {
             SD_LOG(err, "Failed to load font '{}' (face {})", path, face.faceIndex);
@@ -1110,6 +1190,60 @@ ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float si
         SD_LOG(info, "Using font '{}' (face {})", path, face.faceIndex);
     }
     return font;
+}
+
+} // namespace
+
+std::optional<FontFace> FindFont(
+    FontLanguage language, FontSpacing spacing, FontStyle style,
+    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
+{
+    return FindFontIn(
+        language, spacing, style, candidates,
+        ListFontDirectories(directories, ListSystemFontDirectories()), nullptr);
+}
+
+ImFont* AddFonts(
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
+{
+    return AddFontsTo(
+        atlas, languages, options,
+        ListFontDirectories(options.directories, ListSystemFontDirectories()), nullptr);
+}
+
+ImFont* MergeFonts(ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
+{
+    return MergeFontsTo(atlas, faces, sizePixels, nullptr);
+}
+
+std::optional<FontFace> FontLibrary::FindFont(
+    FontLanguage language, FontSpacing spacing, FontStyle style,
+    rad::Span<const FontCandidate> candidates, rad::Span<const rad::FilePath> directories)
+{
+    return FindFontIn(language, spacing, style, candidates, ListDirectories(directories), &m_files);
+}
+
+ImFont* FontLibrary::AddFonts(
+    ImFontAtlas* atlas, rad::Span<const FontLanguage> languages, const FontOptions& options)
+{
+    return AddFontsTo(atlas, languages, options, ListDirectories(options.directories), &m_files);
+}
+
+ImFont* FontLibrary::MergeFonts(
+    ImFontAtlas* atlas, rad::Span<const FontFace> faces, float sizePixels)
+{
+    return MergeFontsTo(atlas, faces, sizePixels, &m_files);
+}
+
+std::vector<rad::FilePath> FontLibrary::ListDirectories(
+    rad::Span<const rad::FilePath> preferredDirectories)
+{
+    // A system without font directories is listed again, which costs next to nothing.
+    if (m_systemDirectories.empty())
+    {
+        m_systemDirectories = ListSystemFontDirectories();
+    }
+    return ListFontDirectories(preferredDirectories, m_systemDirectories);
 }
 
 } // namespace sd

@@ -280,6 +280,13 @@ ImGuiStyle& VulkanGuiContext::GetStyle() const
     return ImGui::GetStyle();
 }
 
+ImFont* VulkanGuiContext::AddFonts(
+    rad::Span<const FontLanguage> languages, const FontOptions& options)
+{
+    MakeCurrent();
+    return m_fontLibrary.AddFonts(ImGui::GetIO().Fonts, languages, options);
+}
+
 ImFont* VulkanGuiContext::AddFontFromFileTTF(
     const char* filename, float sizePixels, const ImFontConfig* fontCfg, const ImWchar* glyphRanges)
 {

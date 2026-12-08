@@ -316,3 +316,33 @@ TEST(Font, FindFontSelectsFacesOfTheRequestedStyle)
         EXPECT_FALSE(IsSameFace(*found, *regular));
     }
 }
+
+TEST(FontLibrary, SharesFontFilesBetweenTheFontsItAdds)
+{
+    constexpr sd::FontLanguage Korean = sd::FontLanguage::Korean;
+    if (!sd::FindFont() || !sd::FindFont(Korean))
+    {
+        SD_TEST_REQUIRE_SYSTEM_FONTS("No known English and Korean system fonts are installed");
+    }
+
+    // The library must outlive the atlas, which keeps using the font data.
+    sd::FontLibrary library;
+    ImFontAtlas atlas;
+    // Korean fonts have no italic faces, so both fonts merge the same Korean file, whatever
+    // English fonts they are based on.
+    ImFont* regular = library.AddFonts(&atlas, Korean);
+    ImFont* italic = library.AddFonts(&atlas, Korean, {.style = sd::FontStyle::Italic});
+    ASSERT_NE(regular, nullptr);
+    ASSERT_NE(italic, nullptr);
+    ASSERT_NE(regular, italic);
+
+    // The file is read once, and the atlas must not free what the library owns.
+    const ImFontConfig* regularKorean = regular->Sources.back();
+    const ImFontConfig* italicKorean = italic->Sources.back();
+    EXPECT_EQ(regularKorean->FontData, italicKorean->FontData);
+    EXPECT_FALSE(regularKorean->FontDataOwnedByAtlas);
+    EXPECT_FALSE(italicKorean->FontDataOwnedByAtlas);
+
+    // The shared data still renders in the font added later.
+    EXPECT_TRUE(italic->IsGlyphInFont(0xD55C));
+}
