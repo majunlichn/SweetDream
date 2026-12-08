@@ -23,7 +23,6 @@
     "pcre2",
     "pystring",
     "spdlog",
-    "stb",
     "vulkan-memory-allocator",
     "xxhash"
   ]
