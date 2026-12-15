@@ -1,4 +1,4 @@
-#include <SweetDream/AI/GGML.h>
+#include <SweetDream/AI/GGMLContext.h>
 
 #include <SweetDream/Core/IO/Logging.h>
 

@@ -1,8 +1,6 @@
 #pragma once
 
-#include <rad/Core/RefCounted.h>
-
-#include <ggml.h>
+#include <SweetDream/AI/GGMLCommon.h>
 
 namespace sd
 {
