@@ -19,6 +19,7 @@ option(SD_BUILD_SAMPLES "Build SweetDream samples" ON)
 option(SD_BUILD_GUI "Build SweetDream GUI support using SDL3" ON)
 option(SD_BUILD_MEDIA "Build SweetDream media support using SDL3 and SDL3_mixer" ON)
 option(SD_BUILD_TESTS "Build SweetDream unit tests" OFF)
+set(SD_LLAMA_CPP_SOURCE_DIR "" CACHE PATH "Path to the llama.cpp source directory")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -222,6 +223,46 @@ target_link_libraries(SweetDream
     PUBLIC spirv-tools::spirv-tools
     PRIVATE assimp::assimp
 )
+
+if(SD_LLAMA_CPP_SOURCE_DIR)
+    if(NOT EXISTS "${SD_LLAMA_CPP_SOURCE_DIR}/CMakeLists.txt" OR
+       NOT EXISTS "${SD_LLAMA_CPP_SOURCE_DIR}/ggml/include/ggml.h")
+        message(FATAL_ERROR
+            "SD_LLAMA_CPP_SOURCE_DIR must point to a complete llama.cpp source directory: "
+            "${SD_LLAMA_CPP_SOURCE_DIR}"
+        )
+    endif()
+
+    add_subdirectory("${SD_LLAMA_CPP_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/ThirdParty/llama.cpp" EXCLUDE_FROM_ALL)
+    if(NOT TARGET ggml)
+        message(FATAL_ERROR "llama.cpp did not provide the required ggml target")
+    endif()
+
+    function(sd_group_ggml_targets directory)
+        get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(target IN LISTS targets)
+            if(target MATCHES "^ggml")
+                set_target_properties(${target} PROPERTIES FOLDER ThirdParty)
+            endif()
+        endforeach()
+        get_property(subdirectories DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+        foreach(subdirectory IN LISTS subdirectories)
+            sd_group_ggml_targets("${subdirectory}")
+        endforeach()
+    endfunction()
+    sd_group_ggml_targets("${SD_LLAMA_CPP_SOURCE_DIR}")
+
+    set(SWEETDREAM_AI_SOURCES
+        Source/SweetDream/AI/GGML.h
+        Source/SweetDream/AI/GGML.cpp
+    )
+    target_sources(SweetDream PRIVATE ${SWEETDREAM_AI_SOURCES})
+    source_group(
+        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Source/SweetDream"
+        FILES ${SWEETDREAM_AI_SOURCES}
+    )
+    target_link_libraries(SweetDream PUBLIC ggml)
+endif()
 
 if(SD_BUILD_GUI)
     set(IMGUI_SOURCES
@@ -476,6 +517,9 @@ if(SD_BUILD_TESTS)
     endif()
     if(SD_BUILD_MEDIA)
         list(APPEND SWEETDREAM_TEST_SOURCES Tests/AudioTests.cpp Tests/CameraTests.cpp)
+    endif()
+    if(SD_LLAMA_CPP_SOURCE_DIR)
+        list(APPEND SWEETDREAM_TEST_SOURCES Tests/GGMLTests.cpp)
     endif()
     target_sources(SweetDreamUnitTests PRIVATE ${SWEETDREAM_TEST_SOURCES})
     source_group(

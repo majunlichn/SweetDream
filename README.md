@@ -31,6 +31,7 @@ A C++20 application development framework, exposed as the CMake target
 - **Media**: SDL3 audio device listing, streams for playback, recording, and format
   conversion; SDL3_mixer audio file decoding and mixing with tracks, groups, and
   spatialization; camera device listing and frame capture.
+- **AI**: optional ggml support using llama.cpp.
 
 Modules live under [Source/SweetDream](Source/SweetDream) and belong to one static library.
 The public include root is `Source`, e.g. `<SweetDream/GPU/Vulkan/VulkanDevice.h>`.
@@ -67,6 +68,22 @@ Use the same configuration throughout.
 - `SD_BUILD_SAMPLES` defaults to `ON`; samples require GUI support.
 - `SD_BUILD_TESTS` defaults to `OFF`. Set it to `ON` to build `SweetDreamUnitTests`.
   After a Debug build, run `ctest --test-dir build -C Debug --output-on-failure`.
+- `SD_LLAMA_CPP_SOURCE_DIR` enables AI support when set to a llama.cpp source directory.
+  Leave it empty to build without llama.cpp and ggml.
+
+### llama.cpp
+
+To enable ggml with the Vulkan backend, provide a llama.cpp source tree:
+
+```bash
+cmake -S . -B build \
+  -DSD_LLAMA_CPP_SOURCE_DIR=/path/to/llama.cpp \
+  -DGGML_VULKAN=ON
+```
+
+This requires a C compiler and Python 3; see the
+[llama.cpp build instructions](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md)
+for backend dependencies.
 
 ### SDL3
 
