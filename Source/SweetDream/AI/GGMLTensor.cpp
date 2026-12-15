@@ -91,8 +91,7 @@ namespace
     return true;
 }
 
-[[nodiscard]] bool CanAllocateTensor(
-    const rad::Ref<GGMLContext>& context, size_t tensorDataSize)
+[[nodiscard]] bool CanAllocateTensor(const rad::Ref<GGMLContext>& context, size_t tensorDataSize)
 {
     if (GGML_TENSOR_SIZE > std::numeric_limits<size_t>::max() - tensorDataSize)
     {
@@ -106,9 +105,8 @@ namespace
     const size_t paddedSize =
         (allocationSize + GGML_MEM_ALIGN - 1) / GGML_MEM_ALIGN * GGML_MEM_ALIGN;
     const size_t objectSize = ggml_tensor_overhead() - GGML_TENSOR_SIZE;
-    const size_t used = ggml_used_mem(context->GetHandle());
-    const size_t capacity = ggml_get_mem_size(context->GetHandle());
-    if (objectSize > capacity - used || paddedSize > capacity - used - objectSize)
+    if (objectSize > std::numeric_limits<size_t>::max() - paddedSize ||
+        !detail::CanAllocateGGMLObject(context->GetHandle(), objectSize + paddedSize))
     {
         SD_LOG(err, "GGMLTensor does not fit in the context's remaining memory");
         return false;

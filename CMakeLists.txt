@@ -257,6 +257,8 @@ if(SD_LLAMA_CPP_SOURCE_DIR)
         Source/SweetDream/AI/GGMLCommon.cpp
         Source/SweetDream/AI/GGMLContext.h
         Source/SweetDream/AI/GGMLContext.cpp
+        Source/SweetDream/AI/GGMLGraph.h
+        Source/SweetDream/AI/GGMLGraph.cpp
         Source/SweetDream/AI/GGMLTensor.h
         Source/SweetDream/AI/GGMLTensor.cpp
     )

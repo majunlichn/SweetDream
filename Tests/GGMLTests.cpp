@@ -1,4 +1,5 @@
 #include <SweetDream/AI/GGMLContext.h>
+#include <SweetDream/AI/GGMLGraph.h>
 #include <SweetDream/AI/GGMLTensor.h>
 
 #include <gtest/gtest.h>
@@ -206,6 +207,101 @@ TEST(GGMLTensor, NoAllocTensorRejectsHostDataAccess)
         EXPECT_FALSE(tensor->CopyFrom(source));
         EXPECT_FALSE(tensor->CopyTo(destination));
     }
+}
+
+TEST(GGMLGraph, AddOutputBuildsTheForwardGraph)
+{
+    const rad::Ref<sd::GGMLContext> context =
+        sd::GGMLContext::Create({1024 * 1024, nullptr, false});
+    ASSERT_NE(context, nullptr);
+    const rad::Ref<sd::GGMLGraph> graph = sd::GGMLGraph::Create(context, 8);
+    ASSERT_NE(graph, nullptr);
+    const rad::Ref<sd::GGMLTensor> lhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    const rad::Ref<sd::GGMLTensor> rhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    ASSERT_NE(lhs, nullptr);
+    ASSERT_NE(rhs, nullptr);
+    lhs->SetName("lhs");
+    rhs->SetName("rhs");
+    const rad::Ref<sd::GGMLTensor> output = sd::GGMLTensor::WrapBorrowed(
+        context, ggml_add(context->GetHandle(), lhs->GetHandle(), rhs->GetHandle()));
+    ASSERT_NE(output, nullptr);
+    output->SetName("sum");
+
+    // A graph includes the output node and exposes named leaves and nodes.
+    {
+        ASSERT_TRUE(graph->AddOutput(output));
+        EXPECT_TRUE(output->IsOutput());
+        EXPECT_EQ(graph->GetNodeCount(), 1);
+        EXPECT_EQ(graph->GetNode(0)->GetHandle(), output->GetHandle());
+        EXPECT_EQ(graph->FindTensor("sum")->GetHandle(), output->GetHandle());
+        EXPECT_EQ(graph->FindTensor("lhs")->GetHandle(), lhs->GetHandle());
+        EXPECT_EQ(graph->FindTensor("missing"), nullptr);
+    }
+}
+
+TEST(GGMLGraph, InvalidCreationLeavesTheContextUsable)
+{
+    const rad::Ref<sd::GGMLContext> context = sd::GGMLContext::Create({4096, nullptr, false});
+    ASSERT_NE(context, nullptr);
+
+    EXPECT_EQ(sd::GGMLGraph::Create(nullptr, 8), nullptr);
+    EXPECT_EQ(sd::GGMLGraph::Create(context, 0), nullptr);
+    EXPECT_EQ(sd::GGMLGraph::Create(context, SIZE_MAX), nullptr);
+    EXPECT_EQ(sd::GGMLGraph::Create(context), nullptr);
+    EXPECT_NE(sd::GGMLGraph::Create(context, 8), nullptr);
+}
+
+TEST(GGMLGraph, RejectedOutputLeavesTheGraphUnchanged)
+{
+    const rad::Ref<sd::GGMLContext> context =
+        sd::GGMLContext::Create({1024 * 1024, nullptr, false});
+    const rad::Ref<sd::GGMLContext> otherContext =
+        sd::GGMLContext::Create({1024 * 1024, nullptr, false});
+    ASSERT_NE(context, nullptr);
+    ASSERT_NE(otherContext, nullptr);
+    const rad::Ref<sd::GGMLGraph> graph = sd::GGMLGraph::Create(context, 2);
+    const rad::Ref<sd::GGMLGraph> undersizedGraph = sd::GGMLGraph::Create(context, 1);
+    const rad::Ref<sd::GGMLTensor> lhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    const rad::Ref<sd::GGMLTensor> rhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    const rad::Ref<sd::GGMLTensor> output = sd::GGMLTensor::WrapBorrowed(
+        context, ggml_add(context->GetHandle(), lhs->GetHandle(), rhs->GetHandle()));
+    const rad::Ref<sd::GGMLTensor> foreign =
+        sd::GGMLTensor::Create(otherContext, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    ASSERT_NE(graph, nullptr);
+    ASSERT_NE(undersizedGraph, nullptr);
+    ASSERT_NE(output, nullptr);
+    ASSERT_NE(foreign, nullptr);
+
+    // Capacity and ownership failures must not partially add graph entries.
+    {
+        EXPECT_FALSE(graph->AddOutput(nullptr));
+        EXPECT_FALSE(graph->AddOutput(foreign));
+        EXPECT_FALSE(undersizedGraph->AddOutput(output));
+        EXPECT_EQ(undersizedGraph->GetNodeCount(), 0);
+        EXPECT_TRUE(graph->AddOutput(output));
+        EXPECT_EQ(graph->GetNodeCount(), 1);
+        graph->Clear();
+        EXPECT_EQ(graph->GetNodeCount(), 0);
+        EXPECT_TRUE(graph->AddOutput(output));
+    }
+}
+
+TEST(GGMLGraph, RetainsItsContext)
+{
+    rad::Ref<sd::GGMLGraph> graph;
+    {
+        const rad::Ref<sd::GGMLContext> context =
+            sd::GGMLContext::Create({1024 * 1024, nullptr, false});
+        ASSERT_NE(context, nullptr);
+        graph = sd::GGMLGraph::Create(context, 4);
+        ASSERT_NE(graph, nullptr);
+        EXPECT_EQ(graph->GetContext(), context);
+    }
+    EXPECT_TRUE(graph->GetContext()->IsInitialized());
 }
 
 } // namespace
