@@ -253,10 +253,16 @@ if(SD_LLAMA_CPP_SOURCE_DIR)
     sd_group_ggml_targets("${SD_LLAMA_CPP_SOURCE_DIR}")
 
     set(SWEETDREAM_AI_SOURCES
+        Source/SweetDream/AI/GGMLBackend.h
+        Source/SweetDream/AI/GGMLBackend.cpp
+        Source/SweetDream/AI/GGMLBuffer.h
+        Source/SweetDream/AI/GGMLBuffer.cpp
         Source/SweetDream/AI/GGMLCommon.h
         Source/SweetDream/AI/GGMLCommon.cpp
         Source/SweetDream/AI/GGMLContext.h
         Source/SweetDream/AI/GGMLContext.cpp
+        Source/SweetDream/AI/GGMLDevice.h
+        Source/SweetDream/AI/GGMLDevice.cpp
         Source/SweetDream/AI/GGMLGraph.h
         Source/SweetDream/AI/GGMLGraph.cpp
         Source/SweetDream/AI/GGMLTensor.h

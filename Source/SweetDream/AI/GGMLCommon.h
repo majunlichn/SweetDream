@@ -5,6 +5,7 @@
 #include <rad/Core/RefCounted.h>
 
 #include <ggml.h>
+#include <ggml-backend.h>
 
 namespace sd
 {

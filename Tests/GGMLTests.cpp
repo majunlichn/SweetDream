@@ -1,4 +1,7 @@
+#include <SweetDream/AI/GGMLBackend.h>
+#include <SweetDream/AI/GGMLBuffer.h>
 #include <SweetDream/AI/GGMLContext.h>
+#include <SweetDream/AI/GGMLDevice.h>
 #include <SweetDream/AI/GGMLGraph.h>
 #include <SweetDream/AI/GGMLTensor.h>
 
@@ -7,11 +10,22 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <limits>
 #include <span>
+#include <vector>
 
 namespace
 {
+
+[[nodiscard]] rad::Ref<sd::GGMLDevice> FindDevice(enum ggml_backend_dev_type type)
+{
+    const std::vector<rad::Ref<sd::GGMLDevice>> devices = sd::GGMLDevice::Enumerate();
+    const auto device = std::ranges::find_if(
+        devices, [type](const rad::Ref<sd::GGMLDevice>& candidate)
+        { return candidate->GetDeviceType() == type; });
+    return device != devices.end() ? *device : nullptr;
+}
 
 TEST(GGMLContext, RejectedInitLeavesTheObjectUnchanged)
 {
@@ -302,6 +316,101 @@ TEST(GGMLGraph, RetainsItsContext)
         EXPECT_EQ(graph->GetContext(), context);
     }
     EXPECT_TRUE(graph->GetContext()->IsInitialized());
+}
+
+TEST(GGMLDevice, EnumeratesAndSelectsAnAvailableDevice)
+{
+    const std::vector<rad::Ref<sd::GGMLDevice>> devices = sd::GGMLDevice::Enumerate();
+    ASSERT_FALSE(devices.empty());
+    EXPECT_TRUE(std::ranges::all_of(
+        devices, [](const rad::Ref<sd::GGMLDevice>& device) { return device != nullptr; }));
+
+    const rad::Ref<sd::GGMLDevice> defaultDevice = sd::GGMLDevice::GetDefault();
+    ASSERT_NE(defaultDevice, nullptr);
+    EXPECT_NE(defaultDevice->GetHandle(), nullptr);
+}
+
+TEST(GGMLBackend, SyncAndAsyncComputeReuseTheGraph)
+{
+    const rad::Ref<sd::GGMLDevice> device = FindDevice(GGML_BACKEND_DEVICE_TYPE_CPU);
+    ASSERT_NE(device, nullptr);
+    const rad::Ref<sd::GGMLBackend> backend = sd::GGMLBackend::Create(device);
+    ASSERT_NE(backend, nullptr);
+
+    const rad::Ref<sd::GGMLContext> context =
+        sd::GGMLContext::Create({1024 * 1024, nullptr, false});
+    ASSERT_NE(context, nullptr);
+    const rad::Ref<sd::GGMLTensor> lhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    const rad::Ref<sd::GGMLTensor> rhs =
+        sd::GGMLTensor::Create(context, GGML_TYPE_F32, std::array<int64_t, 1>{4});
+    ASSERT_NE(lhs, nullptr);
+    ASSERT_NE(rhs, nullptr);
+    const std::array<float, 4> lhsData{1.0f, 2.0f, 3.0f, 4.0f};
+    const std::array<float, 4> rhsData{5.0f, 6.0f, 7.0f, 8.0f};
+    ASSERT_TRUE(lhs->CopyFrom(std::as_bytes(std::span{lhsData})));
+    ASSERT_TRUE(rhs->CopyFrom(std::as_bytes(std::span{rhsData})));
+
+    const rad::Ref<sd::GGMLTensor> output = sd::GGMLTensor::WrapBorrowed(
+        context, ggml_add(context->GetHandle(), lhs->GetHandle(), rhs->GetHandle()));
+    ASSERT_NE(output, nullptr);
+    const rad::Ref<sd::GGMLGraph> graph = sd::GGMLGraph::Create(context, 8);
+    ASSERT_NE(graph, nullptr);
+    ASSERT_TRUE(graph->AddOutput(output));
+    ASSERT_TRUE(backend->Compute(graph));
+    backend->Synchronize();
+
+    std::array<float, 4> result{};
+    ASSERT_TRUE(output->CopyTo(std::as_writable_bytes(std::span{result})));
+    EXPECT_EQ(result, (std::array<float, 4>{6.0f, 8.0f, 10.0f, 12.0f}));
+
+    // The same graph supports repeated asynchronous execution after input changes.
+    {
+        const std::array<float, 4> nextLhsData{10.0f, 11.0f, 12.0f, 13.0f};
+        ASSERT_TRUE(lhs->CopyFrom(std::as_bytes(std::span{nextLhsData})));
+        ASSERT_TRUE(backend->ComputeAsync(graph));
+        backend->Synchronize();
+        ASSERT_TRUE(output->CopyTo(std::as_writable_bytes(std::span{result})));
+        EXPECT_EQ(result, (std::array<float, 4>{15.0f, 17.0f, 19.0f, 21.0f}));
+    }
+}
+
+TEST(GGMLBackend, InvalidInputDoesNotDereference)
+{
+    EXPECT_EQ(sd::GGMLBackend::Create(nullptr), nullptr);
+    const rad::Ref<sd::GGMLBackend> backend = sd::GGMLBackend::CreateBest();
+    ASSERT_NE(backend, nullptr);
+    EXPECT_FALSE(backend->Compute(nullptr));
+    EXPECT_FALSE(backend->ComputeAsync(nullptr));
+}
+
+TEST(GGMLBuffer, KeepsBackendAliveAndStoresHostData)
+{
+    rad::Ref<sd::GGMLBuffer> buffer;
+    size_t alignment = 0;
+    {
+        const rad::Ref<sd::GGMLDevice> device = FindDevice(GGML_BACKEND_DEVICE_TYPE_CPU);
+        ASSERT_NE(device, nullptr);
+        const rad::Ref<sd::GGMLBackend> backend = sd::GGMLBackend::Create(device);
+        ASSERT_NE(backend, nullptr);
+        alignment = backend->GetAlignment();
+        EXPECT_EQ(backend->CreateBuffer(0), nullptr);
+        buffer = backend->CreateBuffer(256);
+        ASSERT_NE(buffer, nullptr);
+    }
+
+    EXPECT_EQ(buffer->GetSize(), 256);
+    EXPECT_EQ(buffer->GetAlignment(), alignment);
+    ASSERT_TRUE(buffer->IsHost());
+    ASSERT_NE(buffer->GetData(), nullptr);
+    buffer->SetUsage(GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    EXPECT_EQ(buffer->GetUsage(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    std::memset(buffer->GetData(), 0xAA, buffer->GetSize());
+    buffer->Clear(0x5A);
+    const auto* bytes = static_cast<const std::byte*>(buffer->GetData());
+    EXPECT_TRUE(std::ranges::all_of(
+        std::span{bytes, buffer->GetSize()},
+        [](std::byte value) { return value == std::byte{0x5A}; }));
 }
 
 } // namespace
