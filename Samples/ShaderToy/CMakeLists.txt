@@ -59,12 +59,6 @@ add_dependencies(ShaderToy ShaderToyAssets)
 if(WIN32)
     add_custom_command(TARGET ShaderToy POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:shaderc::shaderc>"
-            "$<TARGET_FILE_DIR:ShaderToy>"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:spirv-tools::spirv-tools>"
-            "$<TARGET_FILE_DIR:ShaderToy>"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:SDL3::SDL3>"
             "$<TARGET_FILE_DIR:ShaderToy>"
     )

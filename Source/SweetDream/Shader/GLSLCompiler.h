@@ -85,7 +85,11 @@ public:
 private:
     std::unique_ptr<shaderc::Compiler> m_compiler;
     std::vector<rad::FilePath> m_includeDirs;
+#if defined(__ANDROID__)
+    shaderc_env_version m_targetVulkanVersion = shaderc_env_version_vulkan_1_3;
+#else
     shaderc_env_version m_targetVulkanVersion = shaderc_env_version_vulkan_1_4;
+#endif
     shaderc_spirv_version m_targetSpirvVersion = shaderc_spirv_version_1_6;
 }; // class GLSLCompiler
 

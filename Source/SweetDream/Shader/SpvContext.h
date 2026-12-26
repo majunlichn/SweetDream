@@ -62,7 +62,11 @@ enum class SpvAssembleOptions : uint32_t
 class SpvContext : public rad::RefCounted<SpvContext>
 {
 public:
+#if defined(__ANDROID__)
+    explicit SpvContext(spv_target_env env = SPV_ENV_VULKAN_1_3);
+#else
     explicit SpvContext(spv_target_env env = SPV_ENV_VULKAN_1_4);
+#endif
     ~SpvContext();
 
     SpvContext(const SpvContext&) = delete;

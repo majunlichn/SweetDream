@@ -111,13 +111,15 @@ public:
     //   - Windows: Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun
     //     Gothic.
     //   - macOS: San Francisco, PingFang, Hiragino Sans, Apple SD Gothic Neo.
+    //   - Android: Roboto, Noto Sans CJK, and Droid Sans fallback fonts when usable.
     //   - Linux: Noto Sans, Noto Sans CJK (Source Han Sans).
     // - Monospaced, English: Consolas, Menlo, or DejaVu Sans Mono, which have every style,
     //   so that all styles share one column width; then Cascadia Mono, SF Mono, Noto Sans
-    //   Mono.
+    //   Mono, or Android's Droid Sans Mono.
     // - Monospaced, other languages: the first of the proportional fonts above whose
     //   full-width characters are measured to share one advance, e.g. Yu Gothic rather than
     //   Yu Gothic UI, which narrows the kana.
+    // Variable fonts use their default instance; CFF2 outlines are not supported.
     //
     // Fonts shipped with the application, or otherwise preferred over the system's, take
     // part through the last two parameters:

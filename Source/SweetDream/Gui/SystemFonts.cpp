@@ -102,6 +102,51 @@ constexpr SystemFontFamily KoreanFamilies[] = {
     {{u8"AppleGothic.ttf"}},
 };
 
+#elif defined(__ANDROID__)
+
+constexpr SystemFontFamily EnglishFamilies[] = {
+    {{u8"Roboto-Regular.ttf"},
+     {u8"Roboto-Bold.ttf"},
+     {u8"Roboto-Italic.ttf"},
+     {u8"Roboto-BoldItalic.ttf"}},
+    {{u8"DroidSans.ttf"}, {u8"DroidSans-Bold.ttf"}},
+};
+constexpr SystemFontFamily EnglishMonospacedFamilies[] = {
+    {{u8"RobotoMono-Regular.ttf"},
+     {u8"RobotoMono-Bold.ttf"},
+     {u8"RobotoMono-Italic.ttf"},
+     {u8"RobotoMono-BoldItalic.ttf"}},
+    {{u8"DroidSansMono.ttf"}},
+};
+constexpr SystemFontFamily SimplifiedChineseFamilies[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKSC-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKSC-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKsc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKsc-Bold"}},
+    {{u8"DroidSansFallback.ttf"}},
+};
+constexpr SystemFontFamily TraditionalChineseFamilies[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKTC-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKTC-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKtc-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKtc-Bold"}},
+    {{u8"DroidSansFallback.ttf"}},
+};
+constexpr SystemFontFamily JapaneseFamilies[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKJP-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKJP-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKjp-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKjp-Bold"}},
+    {{u8"DroidSansFallback.ttf"}},
+};
+constexpr SystemFontFamily KoreanFamilies[] = {
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKKR-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKKR-Bold"}},
+    {{u8"NotoSansCJK-Regular.ttc", "NotoSansCJKkr-Regular"},
+     {u8"NotoSansCJK-Bold.ttc", "NotoSansCJKkr-Bold"}},
+    {{u8"DroidSansFallback.ttf"}},
+};
+
 #else
 
 constexpr SystemFontFamily EnglishFamilies[] = {

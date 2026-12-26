@@ -116,7 +116,9 @@ bool VulkanInstance::Init(
     {
         m_enabledExtensions.insert(requiredExtensions.begin(), requiredExtensions.end());
 
-#if defined(NDEBUG)
+#if defined(__ANDROID__)
+        bool requestValidationLayer = false;
+#elif defined(NDEBUG)
         bool requestValidationLayer = false;
 #else
         bool requestValidationLayer = true;

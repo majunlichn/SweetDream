@@ -35,7 +35,7 @@ foreach(NAME IN ITEMS PbrForward DisplayEncode)
         set(OUTPUT "${MODELVIEWER_GENERATED_DIR}/${NAME}${STAGE}.inc")
         add_custom_command(
             OUTPUT "${OUTPUT}"
-            COMMAND Vulkan::glslc --target-env=vulkan1.1 -O -mfmt=c "${SHADER}" -o "${OUTPUT}"
+            COMMAND "$<TARGET_FILE:SweetDream::glslc>" --target-env=vulkan1.1 -O -mfmt=c "${SHADER}" -o "${OUTPUT}"
             DEPENDS "${SHADER}"
             COMMENT "Compiling ModelViewer ${NAME}.${EXTENSION}"
             VERBATIM

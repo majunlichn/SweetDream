@@ -111,7 +111,11 @@ private:
     uint32_t m_bits = 0;
 }; // class VulkanVersion
 
+#if defined(__ANDROID__)
+inline constexpr VulkanVersion TargetVulkanApiVersion = VK_API_VERSION_1_3;
+#else
 inline constexpr VulkanVersion TargetVulkanApiVersion = VK_API_VERSION_1_4;
+#endif
 
 [[nodiscard]] constexpr bool IsSrgbColorFormat(vk::Format format) noexcept
 {

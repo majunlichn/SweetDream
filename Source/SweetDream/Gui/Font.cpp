@@ -100,7 +100,7 @@ void AppendWindowsFontDirectories(std::vector<rad::FilePath>& roots)
     }
 }
 
-#else
+#elif !defined(__ANDROID__)
 
 void AppendEnvironmentDirectory(
     std::vector<rad::FilePath>& roots, const char* variable, std::string_view subdirectory)
@@ -119,6 +119,8 @@ void AppendEnvironmentDirectory(
     std::vector<rad::FilePath> roots;
 #if defined(_WIN32)
     AppendWindowsFontDirectories(roots);
+#elif defined(__ANDROID__)
+    roots.emplace_back("/system/fonts");
 #elif defined(__APPLE__)
     roots.emplace_back("/System/Library/Fonts");
     roots.emplace_back("/Library/Fonts");

@@ -30,7 +30,10 @@
     },
     "pcre2",
     "pystring",
+    "shaderc",
     "spdlog",
+    "spirv-tools",
+    "vulkan-headers",
     "vulkan-memory-allocator",
     "xxhash"
   ]

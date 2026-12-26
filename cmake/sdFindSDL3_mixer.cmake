@@ -84,6 +84,11 @@ function(sd_find_sdl3_mixer)
         )
         FetchContent_MakeAvailable(SDL3_mixer)
 
+        if(ANDROID AND TARGET xmp_static)
+            # libxmp links Android's log library only for its shared target.
+            target_link_libraries(xmp_static PRIVATE log)
+        endif()
+
         foreach(cache_variable IN LISTS leaked_cache_variables)
             unset(${cache_variable} CACHE)
         endforeach()

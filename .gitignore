@@ -48,6 +48,11 @@ build/
 Build/
 build-*/
 
+# Android Studio / Gradle
+.cxx/
+.gradle/
+local.properties
+
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt

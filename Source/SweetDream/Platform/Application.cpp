@@ -7,11 +7,16 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 
+#if defined(__ANDROID__)
+#include <spdlog/sinks/android_sink.h>
+#endif
+
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
 #include <exception>
 #include <limits>
+#include <memory>
 #include <utility>
 
 namespace sd
@@ -53,6 +58,26 @@ bool Application::Init(int argc, char** argv)
         m_exitCode = EXIT_FAILURE;
         return false;
     }
+
+#if defined(__ANDROID__)
+    auto& logManager = rad::LogManager::Instance();
+    if (!logManager.IsInitialized())
+    {
+        const char* appName = SDL_GetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING);
+        if (appName == nullptr || *appName == '\0')
+        {
+            SDL_LogError(
+                SDL_LOG_CATEGORY_APPLICATION, "Unable to determine application name for logging: %s",
+                SDL_GetError());
+            m_exitCode = EXIT_FAILURE;
+            return false;
+        }
+        logManager.Init();
+        logManager.SetPattern("%n: %v");
+        logManager.ClearSinks();
+        logManager.AddSink(std::make_shared<spdlog::sinks::android_sink_mt>(appName));
+    }
+#endif
 
     rad::Application::Instance().Init(argc, argv);
 

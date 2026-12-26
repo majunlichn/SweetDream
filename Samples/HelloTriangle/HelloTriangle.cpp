@@ -11,8 +11,10 @@
 #include <SweetDream/GPU/Vulkan/VulkanSwapchain.h>
 #include <SweetDream/GPU/Vulkan/VulkanUploader.h>
 #include <SweetDream/Core/IO/Logging.h>
+#if !defined(__ANDROID__)
 #include <SweetDream/Gui/Font.h>
 #include <SweetDream/Gui/GuiStyle.h>
+#endif
 #include <SweetDream/Gui/VulkanGuiContext.h>
 #include <SweetDream/Platform/Application.h>
 #include <SweetDream/Shader/GLSLCompiler.h>
@@ -26,10 +28,16 @@
 #include <Eigen/Geometry>
 
 #include <imgui.h>
+#if !defined(__ANDROID__)
 #include <implot.h>
+#endif
 
 #define SDL_MAIN_USE_CALLBACKS
+#if defined(__ANDROID__)
+#include <SDL3/SDL_log.h>
+#else
 #include <SDL3/SDL_keycode.h>
+#endif
 #include <SDL3/SDL_main.h>
 
 #include <array>
@@ -133,6 +141,7 @@ void main()
 
 } // namespace
 
+#if !defined(__ANDROID__)
 // The style chosen in the style picker.
 struct StyleSelection
 {
@@ -216,6 +225,7 @@ void DrawFontViewer(bool* open, const ViewerFonts& fonts)
 
     ImGui::End();
 }
+#endif
 
 class HelloTriangle final : public sd::Application
 {
@@ -298,6 +308,7 @@ protected:
         {
             throw std::runtime_error("Failed to initialize VulkanGuiContext");
         }
+#if !defined(__ANDROID__)
         // The first font added becomes the default; Dear ImGui keeps its embedded font if
         // the system has none.
         constexpr sd::FontLanguage FontLanguages[] = {
@@ -318,6 +329,7 @@ protected:
         SD_LOG(info, "Press F2 to show/hide the ImPlot demo window");
         SD_LOG(info, "Press F3 to show/hide the font viewer");
         SD_LOG(info, "Press F4 to show/hide the style picker");
+#endif
         // Wake the event loop so the triangle keeps rotating without input.
         SetEventWaitTimeout(1);
         return true;
@@ -328,6 +340,7 @@ protected:
         m_gui.ProcessEvent(event);
 
         const ImGuiIO& io = m_gui.GetIO();
+#if !defined(__ANDROID__)
         if ((event.type == SDL_EVENT_KEY_DOWN) && !event.key.repeat)
         {
             if (event.key.key == SDLK_F1)
@@ -347,6 +360,7 @@ protected:
                 m_showStylePicker = !m_showStylePicker;
             }
         }
+#endif
 
         if (io.WantCaptureMouse &&
             ((event.type == SDL_EVENT_MOUSE_MOTION) ||
@@ -405,6 +419,7 @@ protected:
         UpdateUniformBuffer(frameSlotIndex, extent);
         const vk::ImageSubresourceRange colorRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
 
+#if !defined(__ANDROID__)
         if (m_styleSelectionChanged)
         {
             m_gui.SetStyle(
@@ -412,8 +427,10 @@ protected:
                 m_styleSelection.dark ? sd::GuiColorScheme::Dark : sd::GuiColorScheme::Light);
             m_styleSelectionChanged = false;
         }
+#endif
         m_gui.NewFrame();
         DrawTriangleCircumcircle();
+#if !defined(__ANDROID__)
         if (m_showDemoWindow)
         {
             ImGui::ShowDemoWindow(&m_showDemoWindow);
@@ -430,6 +447,7 @@ protected:
         {
             m_styleSelectionChanged = DrawStylePicker(&m_showStylePicker, &m_styleSelection);
         }
+#endif
 
         commandBuffer->Reset();
         commandBuffer->Begin(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
@@ -721,6 +739,7 @@ private:
     std::vector<rad::Ref<sd::VulkanCommandBuffer>> m_commandBuffers;
     std::chrono::steady_clock::time_point m_startTime;
     sd::VulkanGuiContext m_gui;
+#if !defined(__ANDROID__)
     bool m_showDemoWindow = false;
     bool m_showPlotDemoWindow = false;
     bool m_showFontViewer = false;
@@ -728,6 +747,7 @@ private:
     bool m_showStylePicker = false;
     StyleSelection m_styleSelection;
     bool m_styleSelectionChanged = false;
+#endif
 }; // class HelloTriangle
 
 #if defined(SDL_MAIN_USE_CALLBACKS)
@@ -738,6 +758,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
     {
         return SDL_APP_FAILURE;
     }
+
+#if defined(__ANDROID__)
+    if (!SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, "HelloTriangle"))
+    {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_APPLICATION, "Failed to set application name: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+#endif
 
     auto* application = new (std::nothrow) HelloTriangle;
     *appstate = application;

@@ -1,0 +1,208 @@
+import java.security.MessageDigest
+import java.util.Properties
+import java.util.zip.ZipFile
+
+plugins {
+    id 'com.android.application'
+}
+
+def sdlVersion = '3.4.22'
+def sdlAndroidArchiveUrl =
+    "https://www.libsdl.org/release/SDL3-devel-${sdlVersion}-android.zip"
+def sdlAndroidArchiveSha256 =
+    '803fe14168ce74c638b16a1188d845e893cc52f934795af4cd934861907c3907'
+def sdlAndroidArchive = layout.buildDirectory.file(
+    "downloads/SDL3-devel-${sdlVersion}-android.zip")
+def sdlAndroidAar = layout.buildDirectory.file(
+    "generated/android-libs/SDL3-${sdlVersion}.aar")
+
+def androidMinSdk = 33
+def androidCompileSdk =
+    (providers.gradleProperty('androidCompileSdk').getOrElse('36') as int)
+def androidTargetSdk =
+    (providers.gradleProperty('androidTargetSdk').getOrElse(androidCompileSdk.toString()) as int)
+if (androidCompileSdk < 36 || androidTargetSdk < 36) {
+    throw new GradleException('Android compileSdk and targetSdk must be API 36 or newer.')
+}
+if (androidTargetSdk > androidCompileSdk) {
+    throw new GradleException('Android targetSdk cannot be higher than compileSdk.')
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.isFile()) {
+    localPropertiesFile.withInputStream { input ->
+        localProperties.load(input)
+    }
+}
+
+def sdkRoot = System.getenv('ANDROID_SDK_ROOT')
+    ?: System.getenv('ANDROID_HOME')
+    ?: localProperties.getProperty('sdk.dir')
+if (!sdkRoot && System.getenv('LOCALAPPDATA')) {
+    sdkRoot = "${System.getenv('LOCALAPPDATA')}/Android/Sdk"
+}
+if (!sdkRoot && System.getProperty('os.name').toLowerCase().contains('mac')) {
+    sdkRoot = "${System.getProperty('user.home')}/Library/Android/sdk"
+}
+if (!sdkRoot && System.getProperty('os.name').toLowerCase().contains('linux')) {
+    sdkRoot = "${System.getProperty('user.home')}/Android/Sdk"
+}
+if (sdkRoot) {
+    sdkRoot = file(sdkRoot).absolutePath
+}
+def ndkRoot = System.getenv('ANDROID_NDK_HOME')
+if (!ndkRoot || !file("${ndkRoot}/source.properties").isFile() ||
+    !file("${ndkRoot}/build/cmake/android.toolchain.cmake").isFile()) {
+    throw new GradleException(
+        'Set ANDROID_NDK_HOME to the Android SDK NDK selected for this build.')
+}
+ndkRoot = file(ndkRoot).absolutePath.replace('\\', '/')
+def ndkProperties = new Properties()
+file("${ndkRoot}/source.properties").withInputStream { input ->
+    ndkProperties.load(input)
+}
+def selectedNdkVersion = ndkProperties.getProperty('Pkg.Revision')
+def ndkVersionMatch = selectedNdkVersion =~ /^(\d+)\./
+if (!ndkVersionMatch.find()) {
+    throw new GradleException(
+        "Could not parse Android NDK revision '${selectedNdkVersion}'.")
+}
+def selectedNdkMajorVersion = ndkVersionMatch.group(1).toInteger()
+if (selectedNdkMajorVersion < 30) {
+    throw new GradleException(
+        "Android NDK r30 or newer is required; found ${selectedNdkVersion}.")
+}
+def requestedNdkVersion = providers.gradleProperty('androidNdkVersion').getOrNull()
+if (requestedNdkVersion && requestedNdkVersion != selectedNdkVersion) {
+    throw new GradleException(
+        "ANDROID_NDK_HOME selects ${selectedNdkVersion}, not ${requestedNdkVersion}")
+}
+def vcpkgRoot = System.getenv('VCPKG_ROOT')
+
+if (!sdkRoot) {
+    throw new GradleException(
+        'Set ANDROID_SDK_ROOT or ANDROID_HOME, or open this project in Android Studio.')
+}
+if (!vcpkgRoot || !file("${vcpkgRoot}/scripts/buildsystems/vcpkg.cmake").isFile()) {
+    throw new GradleException('Set VCPKG_ROOT to the vcpkg checkout used by this project.')
+}
+
+def prepareSdlAndroidAar = tasks.register('prepareSdlAndroidAar') {
+    inputs.property('sdlVersion', sdlVersion)
+    inputs.property('archiveSha256', sdlAndroidArchiveSha256)
+    outputs.file(sdlAndroidAar)
+
+    doLast {
+        def archiveFile = sdlAndroidArchive.get().asFile
+        if (!archiveFile.parentFile.isDirectory() && !archiveFile.parentFile.mkdirs()) {
+            throw new GradleException("Could not create ${archiveFile.parentFile}")
+        }
+
+        if (!archiveFile.isFile() ||
+            MessageDigest.getInstance('SHA-256').digest(archiveFile.bytes)
+                .encodeHex().toString() != sdlAndroidArchiveSha256) {
+            archiveFile.delete()
+            def connection = new URL(sdlAndroidArchiveUrl).openConnection()
+            connection.connectTimeout = 120000
+            connection.readTimeout = 300000
+            connection.inputStream.withCloseable { input ->
+                archiveFile.withOutputStream { output -> output << input }
+            }
+        }
+
+        def actualSha256 =
+            MessageDigest.getInstance('SHA-256').digest(archiveFile.bytes).encodeHex().toString()
+        if (actualSha256 != sdlAndroidArchiveSha256) {
+            throw new GradleException(
+                "SDL ${sdlVersion} source archive SHA-256 mismatch: ${actualSha256}")
+        }
+
+        def aarFile = sdlAndroidAar.get().asFile
+        if (!aarFile.parentFile.isDirectory() && !aarFile.parentFile.mkdirs()) {
+            throw new GradleException("Could not create ${aarFile.parentFile}")
+        }
+
+        new ZipFile(archiveFile).withCloseable { zip ->
+            def entry = zip.getEntry("SDL3-${sdlVersion}.aar")
+            if (entry == null || entry.directory) {
+                throw new GradleException(
+                    "The official SDL ${sdlVersion} Android package does not contain its AAR")
+            }
+            zip.getInputStream(entry).withCloseable { input ->
+                aarFile.withOutputStream { output -> input.transferTo(output) }
+            }
+        }
+    }
+}
+
+android {
+    namespace 'org.sweetdream.hellotriangle'
+    compileSdk androidCompileSdk
+    ndkVersion = selectedNdkVersion
+
+    externalNativeBuild {
+        cmake {
+            path file('../../../../CMakeLists.txt')
+            version '4.4.5'
+        }
+    }
+
+    defaultConfig {
+        applicationId 'org.sweetdream.hellotriangle'
+        minSdk androidMinSdk
+        targetSdk androidTargetSdk
+        versionCode 1
+        versionName '1.0'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments(
+                    "-DCMAKE_TOOLCHAIN_FILE=${vcpkgRoot}/scripts/buildsystems/vcpkg.cmake",
+                    "-DVCPKG_CHAINLOAD_TOOLCHAIN_FILE=${ndkRoot}/build/cmake/android.toolchain.cmake",
+                    '-DVCPKG_TARGET_TRIPLET=arm64-android-api33',
+                    "-DVCPKG_OVERLAY_TRIPLETS=${rootProject.file('../../../cmake/triplets')}",
+                    '-DVCPKG_INSTALL_OPTIONS=--allow-unsupported',
+                    '-DANDROID_ABI=arm64-v8a',
+                    "-DANDROID_PLATFORM=android-${androidMinSdk}",
+                    '-DANDROID_STL=c++_shared',
+                    '-DSD_BUILD_GUI=ON',
+                    '-DSD_BUILD_MEDIA=ON',
+                    '-DSD_BUILD_SAMPLES=ON',
+                    '-DSD_BUILD_TESTS=OFF'
+                )
+                targets 'HelloTriangle'
+            }
+        }
+    }
+
+    buildFeatures {
+        prefab true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('debug')) { variant ->
+        variant.outputs.each { output ->
+            output.outputFileName.set('HelloTriangle.apk')
+        }
+    }
+}
+
+dependencies {
+    implementation(files(sdlAndroidAar.get().asFile).builtBy(prepareSdlAndroidAar))
+}
+
+tasks.configureEach {
+    if (name.startsWith('configureCMake')) {
+        dependsOn(prepareSdlAndroidAar)
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn(prepareSdlAndroidAar)
+}

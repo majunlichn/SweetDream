@@ -41,7 +41,10 @@ Use `sd::SceneImporter::Import(path)` to load a static model into an editable CP
 ## Build
 
 - Requires CMake 3.25+, a C++20 compiler, and the dependencies in [vcpkg.json](vcpkg.json).
-- Install the Vulkan SDK, including `glslc`, shaderc, and SPIRV-Tools; set `VULKAN_SDK`.
+- Vulkan-Headers, VulkanMemoryAllocator, shaderc, and SPIRV-Tools are available from vcpkg.
+- A host `glslc` must be available on `PATH` or specified with
+  `-DGLSLC_EXECUTABLE=/path/to/glslc`; it is also used for ggml's Vulkan shaders.
+  The Android NDK provides a host `glslc`.
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
 - GUI and media support require SDL3 3.4.22 or newer; GUI support also requires the
   Dear ImGui/ImPlot submodules, and media support SDL3_mixer 3.2.6 or newer.
@@ -96,6 +99,25 @@ To use an existing SDL3 installation instead, set `-DSDL3_DIR=/path/to/sdl3/cmak
 to the directory containing `SDL3Config.cmake` for SDL3 3.4.22 or newer. An invalid
 override stops configuration. To clear a cached override and return to the default,
 reconfigure with `cmake -S . -B build -U SDL3_DIR`.
+
+### Android (HelloTriangle)
+
+Requires Android SDK Platform 36+, NDK r30+, CMake 4.4.5, Android Studio's JBR, Git,
+and vcpkg. The sample targets arm64 devices running Android 13/API 33+ with Vulkan 1.3.
+Set `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME`, `JAVA_HOME`, and `VCPKG_ROOT`, then run:
+
+```bash
+git submodule update --init --recursive
+cd Samples/HelloTriangle/Android
+sh ./gradlew :app:assembleDebug
+```
+
+On Windows, run `.\gradlew.bat :app:assembleDebug` instead. The APK is written to
+`app/build/outputs/apk/debug/HelloTriangle.apk`.
+
+Android logcat uses SDL's application name as the log tag. Set
+`SDL_PROP_APP_METADATA_NAME_STRING` before initializing the application to customize it;
+otherwise SDL chooses a default name.
 
 ### SDL3_mixer
 

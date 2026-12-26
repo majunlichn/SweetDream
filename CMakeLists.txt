@@ -13,7 +13,6 @@ message(STATUS "CMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}")
 project(SweetDream VERSION 0.0.0 LANGUAGES CXX)
 
 set(SD_PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
-file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}" SD_VULKAN_SDK_ROOT)
 
 option(SD_BUILD_SAMPLES "Build SweetDream samples" ON)
 option(SD_BUILD_GUI "Build SweetDream GUI support using SDL3" ON)
@@ -25,6 +24,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+include(cmake/sdFindVulkan.cmake)
+sd_find_vulkan()
 
 get_property(IS_MULTICONFIG_GENERATOR GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 
@@ -115,7 +117,6 @@ source_group(
     FILES ${SWEETDREAM_SOURCES}
 )
 
-find_package(Vulkan REQUIRED COMPONENTS glslc)
 set(SD_MIPMAP_SHADER "${SD_PROJECT_ROOT}/Source/SweetDream/GPU/Vulkan/Shaders/Mipmap.comp")
 set(SD_NVPRO_PYRAMID_DIR "${SD_PROJECT_ROOT}/ThirdParty/nvpro_pyramid")
 # Generated files mirror the layout of Source and are included as "Generated/SweetDream/...".
@@ -138,7 +139,7 @@ foreach(FORMAT IN ITEMS RGBA8 RGBA32F)
         set(OUTPUT "${SD_MIPMAP_GENERATED_DIR}/VulkanMipmap${MODE}${FORMAT}.inc")
         add_custom_command(
             OUTPUT "${OUTPUT}"
-            COMMAND Vulkan::glslc --target-env=vulkan1.1 -O -mfmt=c
+            COMMAND "$<TARGET_FILE:SweetDream::glslc>" --target-env=vulkan1.1 -O -mfmt=c
                 "-DSD_MIPMAP_RGBA8=${IS_RGBA8}" "-DSD_MIPMAP_FAST=${IS_FAST}"
                 "-I${SD_NVPRO_PYRAMID_DIR}" "${SD_MIPMAP_SHADER}" -o "${OUTPUT}"
             DEPENDS "${SD_MIPMAP_SHADER}" "${SD_NVPRO_PYRAMID_DIR}/nvpro_pyramid.glsl"
@@ -155,59 +156,6 @@ foreach(FORMAT IN ITEMS RGBA8 RGBA32F)
 endforeach()
 target_include_directories(SweetDream PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
-find_library(SHADERC_SHARED_LIBRARY
-    NAMES shaderc_shared
-    HINTS "${SD_VULKAN_SDK_ROOT}/Lib" "${SD_VULKAN_SDK_ROOT}/lib"
-    REQUIRED
-)
-add_library(shaderc::shaderc SHARED IMPORTED)
-
-if(WIN32)
-    find_file(SHADERC_SHARED_RUNTIME
-        NAMES shaderc_shared.dll
-        HINTS "${SD_VULKAN_SDK_ROOT}/Bin" "${SD_VULKAN_SDK_ROOT}/bin"
-        REQUIRED
-    )
-    set_target_properties(shaderc::shaderc PROPERTIES
-        IMPORTED_IMPLIB "${SHADERC_SHARED_LIBRARY}"
-        IMPORTED_LOCATION "${SHADERC_SHARED_RUNTIME}"
-    )
-else()
-    set_target_properties(shaderc::shaderc PROPERTIES
-        IMPORTED_LOCATION "${SHADERC_SHARED_LIBRARY}"
-    )
-endif()
-find_path(SPIRV_TOOLS_INCLUDE_DIR
-    NAMES spirv-tools/libspirv.h
-    HINTS "${SD_VULKAN_SDK_ROOT}/Include" "${SD_VULKAN_SDK_ROOT}/include"
-    REQUIRED
-)
-find_library(SPIRV_TOOLS_SHARED_LIBRARY
-    NAMES SPIRV-Tools-shared
-    HINTS "${SD_VULKAN_SDK_ROOT}/Lib" "${SD_VULKAN_SDK_ROOT}/lib"
-    REQUIRED
-)
-add_library(spirv-tools::spirv-tools SHARED IMPORTED)
-set_target_properties(spirv-tools::spirv-tools PROPERTIES
-    INTERFACE_COMPILE_DEFINITIONS SPIRV_TOOLS_SHAREDLIB
-    INTERFACE_INCLUDE_DIRECTORIES "${SPIRV_TOOLS_INCLUDE_DIR}"
-)
-if(WIN32)
-    find_file(SPIRV_TOOLS_SHARED_RUNTIME
-        NAMES SPIRV-Tools-shared.dll
-        HINTS "${SD_VULKAN_SDK_ROOT}/Bin" "${SD_VULKAN_SDK_ROOT}/bin"
-        REQUIRED
-    )
-    set_target_properties(spirv-tools::spirv-tools PROPERTIES
-        IMPORTED_IMPLIB "${SPIRV_TOOLS_SHARED_LIBRARY}"
-        IMPORTED_LOCATION "${SPIRV_TOOLS_SHARED_RUNTIME}"
-    )
-else()
-    set_target_properties(spirv-tools::spirv-tools PROPERTIES
-        IMPORTED_LOCATION "${SPIRV_TOOLS_SHARED_LIBRARY}"
-    )
-endif()
-find_package(VulkanMemoryAllocator CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 
 target_include_directories(SweetDream
@@ -216,13 +164,18 @@ target_include_directories(SweetDream
 )
 
 target_link_libraries(SweetDream
-    PUBLIC Vulkan::Vulkan
+    PUBLIC Vulkan::Headers
     PUBLIC GPUOpen::VulkanMemoryAllocator
     PUBLIC rad::rad
-    PUBLIC shaderc::shaderc
-    PUBLIC spirv-tools::spirv-tools
+    PUBLIC unofficial::shaderc::shaderc
+    PUBLIC SPIRV-Tools-static
     PRIVATE assimp::assimp
+    PRIVATE ${CMAKE_DL_LIBS}
 )
+
+if(ANDROID AND (SD_BUILD_GUI OR SD_BUILD_MEDIA))
+    target_link_libraries(SweetDream PRIVATE log)
+endif()
 
 if(SD_LLAMA_CPP_SOURCE_DIR)
     if(NOT EXISTS "${SD_LLAMA_CPP_SOURCE_DIR}/CMakeLists.txt" OR
@@ -348,7 +301,7 @@ if(SD_BUILD_GUI)
         IMGUI_USER_CONFIG=\"SweetDream/Gui/ImGuiConfig.h\"
     )
     target_link_libraries(imgui
-        PUBLIC Vulkan::Vulkan
+        PUBLIC Vulkan::Headers
         PUBLIC SDL3::SDL3
     )
     set_target_properties(imgui PROPERTIES FOLDER ThirdParty)
@@ -387,7 +340,7 @@ if(SD_BUILD_GUI)
     set_source_files_properties("${IMGUI_LINEAR_OUTPUT_SHADER}" PROPERTIES HEADER_FILE_ONLY TRUE)
     add_custom_command(
         OUTPUT "${IMGUI_LINEAR_OUTPUT_SPIRV}"
-        COMMAND Vulkan::glslc --target-env=vulkan1.1 -O -mfmt=c "${IMGUI_LINEAR_OUTPUT_SHADER}" -o "${IMGUI_LINEAR_OUTPUT_SPIRV}"
+        COMMAND "$<TARGET_FILE:SweetDream::glslc>" --target-env=vulkan1.1 -O -mfmt=c "${IMGUI_LINEAR_OUTPUT_SHADER}" -o "${IMGUI_LINEAR_OUTPUT_SPIRV}"
         DEPENDS "${IMGUI_LINEAR_OUTPUT_SHADER}"
         COMMENT "Compiling ImGui shader for sRGB targets"
         VERBATIM
@@ -464,47 +417,10 @@ if(WIN32)
 endif()
 
 if(SD_BUILD_SAMPLES AND SD_BUILD_GUI)
-    add_subdirectory(Samples/ShaderToy)
-    add_subdirectory(Samples/ModelViewer)
-
-    set(HELLOTRIANGLE_SOURCES
-        Samples/HelloTriangle/HelloTriangle.cpp
-        Samples/HelloTriangle/MainWindow.h
-        Samples/HelloTriangle/MainWindow.cpp
-    )
-    set(HELLOTRIANGLE_THIRDPARTY_SOURCES
-        ThirdParty/imgui/imgui_demo.cpp
-        ThirdParty/implot/implot_demo.cpp
-    )
-    add_executable(HelloTriangle
-        ${HELLOTRIANGLE_SOURCES}
-        ${HELLOTRIANGLE_THIRDPARTY_SOURCES}
-    )
-    source_group(
-        TREE "${CMAKE_CURRENT_SOURCE_DIR}/Samples/HelloTriangle"
-        FILES ${HELLOTRIANGLE_SOURCES}
-    )
-    source_group("ThirdParty" FILES ${HELLOTRIANGLE_THIRDPARTY_SOURCES})
-    target_link_libraries(HelloTriangle
-        PRIVATE SweetDream::SweetDream
-    )
-    set_target_properties(HelloTriangle PROPERTIES
-        FOLDER Samples
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
-    )
-    if(WIN32)
-        add_custom_command(TARGET HelloTriangle POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:shaderc::shaderc>"
-                "$<TARGET_FILE_DIR:HelloTriangle>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:spirv-tools::spirv-tools>"
-                "$<TARGET_FILE_DIR:HelloTriangle>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:SDL3::SDL3>"
-                "$<TARGET_FILE_DIR:HelloTriangle>"
-            COMMENT "Copying HelloTriangle shared runtimes"
-        )
+    add_subdirectory(Samples/HelloTriangle)
+    if(NOT ANDROID)
+        add_subdirectory(Samples/ShaderToy)
+        add_subdirectory(Samples/ModelViewer)
     endif()
 endif()
 
